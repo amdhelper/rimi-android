@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.osfans.trime.data.rimi.RimiCloud
+import com.osfans.trime.data.rimi.RimiStreamAsr
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.util.AppUtils
 import com.osfans.trime.util.toast
@@ -28,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -49,6 +51,10 @@ import kotlin.math.max
  * 但触摸被系统手势窗口（GestureSildeOut）吃掉，按钮点不动。
  *
  * 录音格式：16k / 单声道 / PCM16 → WAV（服务端 ffmpeg 探测解码，格式不敏感）。
+ *
+ * 🔥 2026-12-06 真流式听写：录音分片同时推 /asr/stream（边说边出草稿），面板实时显示
+ * 累计草稿；松手后终稿仍由 RimiCloud.transcribe 整段出（权威），离线为空才用草稿兜底。
+ * 流式连不上 = 静默回退：录音/WAV/整段转写链路与今天完全一致，零回归。
  */
 object VoiceInputController {
     private const val SAMPLE_RATE = 16000
@@ -61,6 +67,9 @@ object VoiceInputController {
     private var panel: View? = null
     private var ticker: Job? = null
     private var statusView: TextView? = null
+    private var draftView: TextView? = null
+    private var stream: RimiStreamAsr? = null
+    private var draftText: String = ""
     private val animators = mutableListOf<ValueAnimator>()
 
     fun start(service: TrimeInputMethodService) {
@@ -78,8 +87,24 @@ object VoiceInputController {
             Timber.i("Voice input blocked: not logged in, login prompt shown")
             return
         }
-        val rec = Recorder()
+        // 流式草稿：先建连（PCM 在客户端缓冲），与开录并行——握手慢也不丢开头几个字。
+        draftText = ""
+        val streamClient =
+            RimiStreamAsr { text ->
+                draftText = text
+                scope.launch(Dispatchers.Main) {
+                    draftView?.let {
+                        it.text = text
+                        it.visibility = View.VISIBLE
+                    }
+                }
+            }
+        stream = streamClient
+        scope.launch { streamClient.start() }
+        val rec = Recorder(onPcm = { bytes -> streamClient.addPcm(bytes) })
         if (!rec.start()) {
+            streamClient.cancel()
+            stream = null
             service.toast("打不开麦克风（可能被其它应用占用）")
             return
         }
@@ -267,9 +292,21 @@ object VoiceInputController {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(ctx, 4), 0, dp(ctx, 2))
             }
+        // 实时草稿（真流式）：整段替换渲染（服务端 text 是累计全文，后文会改写前文）
+        val draft =
+            TextView(ctx).apply {
+                text = ""
+                setTextColor(0xFFCDD6F4.toInt())
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                gravity = Gravity.START
+                maxLines = 5
+                setPadding(dp(ctx, 2), dp(ctx, 6), dp(ctx, 2), 0)
+                visibility = View.GONE
+            }
         box.addView(title)
         box.addView(animRow)
         box.addView(status)
+        box.addView(draft)
 
         val width = minOf(service.resources.displayMetrics.widthPixels - dp(ctx, 24), dp(ctx, 360))
         root.addView(
@@ -282,6 +319,11 @@ object VoiceInputController {
         )
         panel = root
         statusView = status
+        draftView = draft
+        if (draftText.isNotEmpty()) {
+            draft.text = draftText
+            draft.visibility = View.VISIBLE
+        }
         service.showOverlay(root)
 
         val startedAt = SystemClock.elapsedRealtime()
@@ -293,6 +335,8 @@ object VoiceInputController {
                     if (panel == null || !TrimeInputMethodService.isInputViewShowing) {
                         rec.stop()
                         recorder = null
+                        stream?.cancel()
+                        stream = null
                         withContext(Dispatchers.Main) { closePanel() }
                         break
                     }
@@ -319,28 +363,35 @@ object VoiceInputController {
         val service = TrimeInputMethodService.instance ?: run {
             rec.stop()
             recorder = null
+            stream?.cancel()
+            stream = null
             return
         }
         ticker?.cancel()
         ticker = null
         val wav = rec.stop()
         recorder = null
+        val streamClient = stream
+        stream = null
         if (wav.size <= 44 + MIN_RECORD_BYTES) {
+            streamClient?.cancel()
             service.toast("录音太短，请说久一点")
             closePanel()
             return
         }
         statusView?.text = "识别中…"
         Timber.i("Voice input sending %d bytes (%.1fs)", wav.size, (wav.size - 44) / 32000.0)
-        transcribeAndCommit(service, wav)
+        transcribeAndCommit(service, wav, streamClient)
     }
 
-    /** 取消录音：停掉麦克风并关面板。 */
+    /** 取消录音：停掉麦克风/流式会话并关面板。 */
     fun cancelRecording() {
         ticker?.cancel()
         ticker = null
         recorder?.stop()
         recorder = null
+        stream?.cancel()
+        stream = null
         closePanel()
     }
 
@@ -352,31 +403,46 @@ object VoiceInputController {
     private fun closePanel() {
         stopAnimators()
         statusView = null
+        draftView = null
         panel = null
         runCatching { TrimeInputMethodService.instance?.hideOverlay() }
     }
 
-    private fun transcribeAndCommit(service: TrimeInputMethodService, wav: ByteArray) {
+    private fun transcribeAndCommit(
+        service: TrimeInputMethodService,
+        wav: ByteArray,
+        streamClient: RimiStreamAsr?,
+    ) {
         scope.launch {
             var text: String? = null
             var error: String? = null
+            // 流式收尾与整段终稿并行：停录后立刻请服务端出 final（草稿兜底），
+            // 同时整段 paraformer-large 出权威终稿；两者都失败才算没听清。
+            val draftJob = async { runCatching { streamClient?.stop() }.getOrNull() }
             try {
                 text = RimiCloud.transcribe(wav)
             } catch (e: Exception) {
                 Timber.w(e, "Voice input transcribe failed")
                 error = e.message ?: e.toString()
             }
+            val draft = draftJob.await()
+            val cleaned =
+                text?.takeIf { it.isNotBlank() }
+                    ?: draft?.takeIf { it.isNotBlank() }
+            if (cleaned != null && cleaned != text) {
+                Timber.i("Voice input: 离线终稿为空，采用流式草稿兜底 (%d chars)", cleaned.length)
+            }
             recorder = null
-            Timber.i("Voice input result: text=%s error=%s", text, error)
+            Timber.i("Voice input result: text=%s error=%s draft=%s", text, error, draft)
             withContext(Dispatchers.Main) {
                 closePanel()
                 when {
-                    error != null -> service.toast("语音识别失败：${error.take(80)}")
-                    text.isNullOrBlank() -> service.toast("没有听清，再说一次？")
-                    else -> {
-                        service.toast(text)
-                        service.commitText(text)
+                    cleaned != null -> {
+                        service.toast(cleaned)
+                        service.commitText(cleaned)
                     }
+                    error != null -> service.toast("语音识别失败：${error.take(80)}")
+                    else -> service.toast("没有听清，再说一次？")
                 }
             }
         }
@@ -412,8 +478,10 @@ object VoiceInputController {
         value: Int,
     ): Int = (value * service.resources.displayMetrics.density).toInt()
 
-    /** 16k 单声道 PCM16 录音器：后台线程读，stop() 返回完整 WAV。 */
-    private class Recorder {
+    /** 16k 单声道 PCM16 录音器：后台线程读，onPcm 每片回调（流式），stop() 返回完整 WAV。 */
+    private class Recorder(
+        private val onPcm: ((ByteArray) -> Unit)? = null,
+    ) {
         private var record: AudioRecord? = null
         private var thread: Thread? = null
         private val pcm = ByteArrayOutputStream(SAMPLE_RATE * 2 * 8)
@@ -463,6 +531,8 @@ object VoiceInputController {
                                 }
                             if (n > 0) {
                                 synchronized(pcm) { pcm.write(buf, 0, n) }
+                                // 单麦双轨：同一分片既进 WAV（终稿/回退）又推流式 WS（草稿）
+                                onPcm?.let { cb -> runCatching { cb(buf.copyOf(n)) } }
                             } else if (n < 0) {
                                 break
                             }

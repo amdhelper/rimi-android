@@ -48,6 +48,7 @@ splitties-views-dsl-recyclerview = { module = "com.louiscad.splitties:splitties-
 splitties-views-recyclerview = { module = "com.louiscad.splitties:splitties-views-recyclerview", version.ref = "splitties" }
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutlibraries" }
 eddsa = { module = "net.i2p.crypto:eddsa", version = "0.3.0" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version = "4.12.0" }
 junit = { module = "junit:junit", version = "4.13.2" }
 kotlinpoet-ksp = { module = "com.squareup:kotlinpoet-ksp", version = "2.2.0" }
 ksp = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
