@@ -28,7 +28,9 @@ import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
+import splitties.views.dsl.core.wrapContent
 import timber.log.Timber
+import java.io.File
 
 class AlwaysUi(
     override val ctx: Context,
@@ -102,9 +104,11 @@ class AlwaysUi(
             setTextLabel(CandidateScale.label())
             contentDescription = "候选词 ${CandidateScale.label()}"
             setOnClickListener {
+                scaleLog("scaleButton CLICK")
                 post { onCandidateScaleStep?.invoke(1) }
             }
             setOnLongClickListener {
+                scaleLog("scaleButton LONGCLICK")
                 post { onCandidateScaleStep?.invoke(-1) }
                 true
             }
@@ -122,23 +126,27 @@ class AlwaysUi(
         val (rightWidth, rightHeight) = buttonsUi.getButtonSize(theme.toolBar.buttons.firstOrNull())
         val (scaleWidth, scaleHeight) = buttonsUi.getButtonSize(null)
 
+        // 宽度一律 wrapContent：固定方形宽(=scaledCandidateBarHeight)在 3.5×/4× 时
+        // 三按钮总宽超屏宽，endOfParent 的收键盘按钮会叠在倍数标签中心上吞掉点击
+        // （2026-12-10 真机 scale_debug.log 实锤：点标签中心=hideKeyboardButton clicked）。
+        // 高度保留方形倍数保证竖向触摸区；图标/文字视觉大小不变（CENTER_INSIDE/label 自撑）。
         add(
             leftMostButton,
-            lParams(leftWidth, leftHeight) {
+            lParams(wrapContent, leftHeight) {
                 startOfParent()
                 centerVertically()
             },
         )
         add(
             candidateScaleButton,
-            lParams(scaleWidth, scaleHeight) {
+            lParams(wrapContent, scaleHeight) {
                 after(leftMostButton)
                 centerVertically()
             },
         )
         add(
             rightMostButton,
-            lParams(rightWidth, rightHeight) {
+            lParams(wrapContent, rightHeight) {
                 endOfParent()
                 centerVertically()
             },
@@ -154,6 +162,13 @@ class AlwaysUi(
         )
     }.apply {
         updateRightMostButton(State.Toolbar)
+    }
+
+    private fun scaleLog(msg: String) {
+        runCatching {
+            File(ctx.getExternalFilesDir(null), "scale_debug.log")
+                .appendText("${System.currentTimeMillis()} $msg\n")
+        }
     }
 
     fun updateButtonsStyle(option: String, enabled: Boolean) {
@@ -199,9 +214,9 @@ class AlwaysUi(
                 theme.toolBar.buttons.firstOrNull()
             }
 
-        val (buttonWidth, buttonHeight) = buttonsUi.getButtonSize(buttonConfig)
+        val (_, buttonHeight) = buttonsUi.getButtonSize(buttonConfig)
         leftMostButton.layoutParams = leftMostButton.layoutParams.apply {
-            width = buttonWidth
+            width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             height = buttonHeight
         }
     }

@@ -59,6 +59,8 @@ import splitties.dimensions.dp
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
+import timber.log.Timber
+import java.io.File
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
@@ -129,6 +131,7 @@ class InputBarDelegate(override val di: DI) :
 
     private val swipeDownHideKeyboardCallback: ((KeyBehavior) -> Unit) = { d ->
         if (d == KeyBehavior.SWIPE_DOWN) {
+            scaleLog("swipeDown hide keyboard")
             service.requestHideSelf(0)
         }
     }
@@ -150,7 +153,10 @@ class InputBarDelegate(override val di: DI) :
             onCandidateScaleStep = { step -> stepCandidateScale(step) },
         ).apply {
             hideKeyboardButton.apply {
-                setOnClickListener { service.requestHideSelf(0) }
+                setOnClickListener {
+                    scaleLog("hideKeyboardButton clicked")
+                    service.requestHideSelf(0)
+                }
                 onSwipe = swipeDownHideKeyboardCallback
             }
             clipboardUi.suggestionView.apply {
@@ -185,11 +191,29 @@ class InputBarDelegate(override val di: DI) :
      * 写偏好会经 [com.osfans.trime.ime.core.TrimeInputMethodService] 的
      * recreateInputViewPrefs 触发输入视图重建，候选栏按新倍数重新排版。
      */
+    /** 华为屏蔽非 debuggable 包 logcat：取证走外部 files 目录文件日志（adb 可读）。 */
+    private fun scaleLog(msg: String) {
+        runCatching {
+            File(service.getExternalFilesDir(null), "scale_debug.log")
+                .appendText("${System.currentTimeMillis()} $msg\n")
+        }
+    }
+
     private fun stepCandidateScale(step: Int) {
         val current = CandidateScale.current()
+        scaleLog("step enter step=$step current=$current")
         val target = if (step >= 0) CandidateScale.next(current) else CandidateScale.previous(current)
         CandidateScale.set(target)
+        val readback = CandidateScale.current()
+        scaleLog("step readback=$readback target=$target")
+        Timber.i("CandidateScale step=$step current=$current target=$target readback=$readback")
         Toast.makeText(service, "候选词 ${CandidateScale.label(target)}", Toast.LENGTH_SHORT).show()
+        // 确定性立即重建：真机 release 包出现过「值写进偏好但视图不动」(2026-12-10)，
+        // 不再依赖 SharedPreferences 通知链；读回不一致时不重建，留日志取证。
+        if (readback == target) {
+            scaleLog("calling recreateInputViewsForScaleStep")
+            service.recreateInputViewsForScaleStep()
+        }
     }
 
     private val candidateUi by lazy {

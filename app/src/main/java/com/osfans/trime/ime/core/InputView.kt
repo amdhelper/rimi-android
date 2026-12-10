@@ -176,6 +176,13 @@ class InputView(
 
     val keyboardView: View
 
+    /**
+     * 候选栏（工具栏+候选列表）根视图。onComputeInsets 用它的顶边做 contentTop：
+     * 候选栏不透明、会盖住应用内容，只报键盘顶会让应用（微信评论输入框/发送按钮等）
+     * 把输入栏插进候选栏区域而自己盖住自己（2026-12-10 PLR-AL30 真机取证）。
+     */
+    val barView: View get() = inputBar.view
+
     /** Restyles colors after a scheme switch without rebuilding the view tree. */
     fun refreshColors() {
         keyboardBackground.imageDrawable = scope.drawable("keyboard_background")

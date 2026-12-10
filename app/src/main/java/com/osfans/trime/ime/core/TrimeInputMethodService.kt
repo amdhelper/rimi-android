@@ -42,6 +42,8 @@ import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.data.prefs.CandidateScale
+import java.io.File
 import com.osfans.trime.data.prefs.PreferenceDelegate
 import com.osfans.trime.data.prefs.PreferenceDelegateProvider
 import com.osfans.trime.data.theme.ColorManager
@@ -113,7 +115,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         prefs.keyboard.hideKeySymbol,
         prefs.keyboard.hideKeyHint,
         prefs.keyboard.hideInputBar,
-        prefs.candidates.candidateScale,
+        // candidate_scale 不走这里：倍数步改由 InputBarDelegate.stepCandidateScale
+        // 调 recreateInputViewsForScaleStep() 确定性立即重建（2026-12-10）。
         prefs.advanced.ignoreSystemGestureInsets,
     )
 
@@ -122,7 +125,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     @Keep
     private val recreateInputViewListener =
-        PreferenceDelegate.OnChangeListener<Any> { _, _ ->
+        PreferenceDelegate.OnChangeListener<Any> { key, _ ->
+            Timber.i("Pref changed, recreate input view: $key")
             themeScope?.let { replaceInputView(it) }
         }
 
@@ -316,8 +320,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     private fun replaceInputView(scope: ThemeScope): InputView {
+        scaleLog("replaceInputView enter")
         val newInputView = InputView(this, rime, scope)
         setInputView(newInputView)
+        scaleLog("replaceInputView setInputView done")
         inputDeviceManager.setInputView(newInputView)
         inputView = newInputView
         return newInputView
@@ -342,6 +348,26 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         replaceInputView(scope)
         replaceCandidateView(scope)
         inputView?.updateEnterKeyLabel(currentInputEditorInfo)
+    }
+
+    /** 候选词倍数步改：确定性立即重建输入视图+候选浮窗，不依赖偏好通知链。 */
+    internal fun recreateInputViewsForScaleStep() {
+        val scope = themeScope ?: run {
+            scaleLog("recreateForScaleStep ABORT themeScope null")
+            return
+        }
+        scaleLog("recreateForScaleStep enter scale=${CandidateScale.current()}")
+        Timber.i("Rebuild input views for scale step, scale=${CandidateScale.current()}")
+        replaceInputViews(scope)
+        scaleLog("recreateForScaleStep done")
+    }
+
+    /** 华为屏蔽非 debuggable 包 logcat：取证走外部 files 目录文件日志（adb 可读）。 */
+    private fun scaleLog(msg: String) {
+        runCatching {
+            File(getExternalFilesDir(null), "scale_debug.log")
+                .appendText("${System.currentTimeMillis()} $msg\n")
+        }
     }
 
     override fun onDestroy() {
@@ -496,7 +522,11 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     override fun onComputeInsets(outInsets: Insets) {
         if (inputDeviceManager.useVirtualKeyboard) {
             val iv = inputView
-            iv?.keyboardView?.getLocationInWindow(inputViewLocation)
+            // contentTop 必须含候选栏（不透明、盖应用内容）：只报键盘顶会让应用把
+            // 输入框/发送按钮插进候选栏区域而自己盖住自己（微信视频号评论发送按钮
+            // 看不见，2026-12-10 真机取证）。手写悬浮候选行的可触摸区并入逻辑保持不变。
+            val topView = iv?.barView?.takeIf { it.visibility == View.VISIBLE } ?: iv?.keyboardView
+            topView?.getLocationInWindow(inputViewLocation)
             outInsets.apply {
                 contentTopInsets = inputViewLocation[1]
                 visibleTopInsets = inputViewLocation[1]
@@ -532,6 +562,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         Timber.d("onCreateInputView")
         val scope = themeScope
         if (scope == null) {
+            scaleLog("onCreateInputView DEFERRED themeScope null")
             Timber.w("ThemeScope is not ready yet; deferring input view creation")
             return null
         }
