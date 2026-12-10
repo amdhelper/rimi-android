@@ -11,8 +11,13 @@ import android.graphics.drawable.GradientDrawable
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.os.SystemClock
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -20,6 +25,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import com.osfans.trime.data.rimi.DictationRevealSpec
 import com.osfans.trime.data.rimi.RimiCloud
 import com.osfans.trime.data.rimi.RimiStreamAsr
 import com.osfans.trime.ime.core.TrimeInputMethodService
@@ -68,6 +74,9 @@ object VoiceInputController {
     private var ticker: Job? = null
     private var statusView: TextView? = null
     private var draftView: TextView? = null
+    private var boxView: LinearLayout? = null
+    private var animRowView: LinearLayout? = null
+    private var titleView: TextView? = null
     private var stream: RimiStreamAsr? = null
     private var draftText: String = ""
     private val animators = mutableListOf<ValueAnimator>()
@@ -320,6 +329,9 @@ object VoiceInputController {
         panel = root
         statusView = status
         draftView = draft
+        boxView = box
+        animRowView = animRow
+        titleView = title
         if (draftText.isNotEmpty()) {
             draft.text = draftText
             draft.visibility = View.VISIBLE
@@ -404,6 +416,9 @@ object VoiceInputController {
         stopAnimators()
         statusView = null
         draftView = null
+        boxView = null
+        animRowView = null
+        titleView = null
         panel = null
         runCatching { TrimeInputMethodService.instance?.hideOverlay() }
     }
@@ -435,17 +450,136 @@ object VoiceInputController {
             recorder = null
             Timber.i("Voice input result: text=%s error=%s draft=%s", text, error, draft)
             withContext(Dispatchers.Main) {
-                closePanel()
                 when {
-                    cleaned != null -> {
-                        service.toast(cleaned)
-                        service.commitText(cleaned)
+                    cleaned != null -> revealAndFly(service, cleaned)
+                    error != null -> {
+                        closePanel()
+                        service.toast("语音识别失败：${error.take(80)}")
                     }
-                    error != null -> service.toast("语音识别失败：${error.take(80)}")
-                    else -> service.toast("没有听清，再说一次？")
+                    else -> {
+                        closePanel()
+                        service.toast("没有听清，再说一次？")
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * 🔥 2026-12-11 井同款听写显现+飞入（爸爸令：语音转写要用井的文字飞入动画）。
+     *
+     * 时序与井 DictationRevealPanel 一致：终稿逐字显现（14ms/字 280–650ms，绿色光标）
+     * → 显现结束 commitText（乐观落位）→ 面板两段飞入 560ms（升向应用输入框方向、
+     * 缩小、末段淡出）→ 关面板。色值 = design/tokens.json dictation* 族（井同款绿）。
+     *
+     * 零回归铁律：面板已不在（键盘被收起）→ 直接 commitText；动画任何阶段被取消
+     * （closePanel/stopAnimators）→ onAnimationEnd 仍保证文本恰好提交一次。
+     */
+    private fun revealAndFly(service: TrimeInputMethodService, text: String) {
+        val box = boxView
+        val draft = draftView
+        if (box == null || draft == null || panel == null ||
+            !TrimeInputMethodService.isInputViewShowing
+        ) {
+            closePanel()
+            service.commitText(text)
+            return
+        }
+        stopAnimators()
+        animRowView?.visibility = View.GONE
+        statusView?.visibility = View.GONE
+        titleView?.apply {
+            this.text = "🎤 语音转文字"
+            setTextColor(0xFF4ADE80.toInt()) // tokens.dictationTitle
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        }
+        box.background =
+            GradientDrawable().apply {
+                cornerRadius = dp(service, 18).toFloat()
+                setColor(0xF20C2418.toInt()) // tokens.dictationBg @95%
+                setStroke(dp(service, 1) + 1, 0x8C4ADE80.toInt()) // dictationBorder @55%
+            }
+        draft.apply {
+            visibility = View.VISIBLE
+            setTextColor(0xFFFFFFFF.toInt()) // tokens.dictationText
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            maxLines = 6
+        }
+        val n = text.length
+        var committed = false
+        fun commitOnce() {
+            if (!committed) {
+                committed = true
+                service.commitText(text)
+            }
+        }
+        val reveal =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = DictationRevealSpec.revealDurationMs(n)
+                addUpdateListener { v ->
+                    val t = v.animatedValue as Float
+                    val shown = DictationRevealSpec.shownChars(n, t)
+                    draft.text = draftWithCursor(text.substring(0, shown), t < 1f)
+                }
+            }
+        // IME 窗口内轨迹：面板贴键盘区底部，头顶到窗口顶 = 飞向应用输入框方向。
+        val headroom = box.top.toFloat() - dp(service, 8)
+        val traj = DictationRevealSpec.imeTrajectory(headroom, dp(service, 110).toFloat())
+        val fly =
+            if (traj != null) {
+                ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = DictationRevealSpec.FLY_MS
+                    addUpdateListener { v ->
+                        val s =
+                            DictationRevealSpec.flyState(
+                                v.animatedValue as Float, traj.first, traj.second,
+                            )
+                        box.translationY = s.dy
+                        box.scaleX = s.scale
+                        box.scaleY = s.scale
+                        box.alpha = s.alpha
+                    }
+                }
+            } else {
+                null
+            }
+        reveal.addListener(
+            object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    // 显现结束（或被取消）→ 文本必须恰好落屏一次
+                    commitOnce()
+                    if (fly == null || panel == null ||
+                        !TrimeInputMethodService.isInputViewShowing
+                    ) {
+                        closePanel()
+                        return
+                    }
+                    fly.start()
+                }
+            },
+        )
+        fly?.addListener(
+            object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    closePanel()
+                }
+            },
+        )
+        animators += reveal
+        if (fly != null) animators += fly
+        reveal.start()
+    }
+
+    /** 显现文本 + 绿色光标 ▌（井同款；光标色 = tokens.dictationCursor）。 */
+    private fun draftWithCursor(shown: String, withCursor: Boolean): CharSequence {
+        if (!withCursor) return shown
+        val sb = SpannableStringBuilder(shown)
+        sb.append("▌")
+        sb.setSpan(
+            ForegroundColorSpan(0xFF4ADE80.toInt()),
+            sb.length - 1, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        return sb
     }
 
     private fun actionButton(
