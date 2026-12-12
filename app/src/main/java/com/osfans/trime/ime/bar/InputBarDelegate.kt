@@ -151,6 +151,7 @@ class InputBarDelegate(override val di: DI) :
                 }
             },
             onCandidateScaleStep = { step -> stepCandidateScale(step) },
+            onAsciiToggle = { toggleAsciiMode() },
         ).apply {
             hideKeyboardButton.apply {
                 setOnClickListener {
@@ -213,6 +214,38 @@ class InputBarDelegate(override val di: DI) :
         if (readback == target) {
             scaleLog("calling recreateInputViewsForScaleStep")
             service.recreateInputViewsForScaleStep()
+        }
+    }
+
+    /**
+     * 中英文直接切换（工具栏「中/英」按钮）：翻转 rime 的 ascii_mode。
+     *
+     * 语义与键盘 Shift / Mode_switch 键一致：正在拼音组合时切到英文，
+     * 先把已有字母原样上屏再清空组合，避免残留拼音串卡在引擎里。
+     */
+    private fun toggleAsciiMode() {
+        rime.launchOnReady { api ->
+            service.lifecycleScope.launch {
+                val asciiEnabled = api.getRuntimeOption("ascii_mode")
+                val isComposing = api.statusCached.isComposing
+                api.setRuntimeOption("ascii_mode", !asciiEnabled)
+                if (!asciiEnabled && isComposing) {
+                    api.getRawInput().takeIf { it.isNotEmpty() }?.let {
+                        service.commitText(it)
+                        api.clearComposition()
+                    }
+                }
+            }
+        }
+    }
+
+    /** 用引擎真实值回填「中/英」按钮标签（启动、切方案、外部改 option 都要同步）。 */
+    private fun syncAsciiModeButton() {
+        rime.launchOnReady { api ->
+            val enabled = api.getRuntimeOption("ascii_mode")
+            ContextCompat.getMainExecutor(context).execute {
+                alwaysUi.updateAsciiMode(enabled)
+            }
         }
     }
 
@@ -311,6 +344,7 @@ class InputBarDelegate(override val di: DI) :
             evalAlwaysUiState()
             ClipboardHelper.addOnUpdateListener(onClipboardUpdateListener)
             syncToolbarOptionStates()
+            syncAsciiModeButton()
         }
     }
 
@@ -324,6 +358,7 @@ class InputBarDelegate(override val di: DI) :
                 context.dp(theme.style.candidateBorderRound),
             )
         alwaysUi.refreshColors()
+        syncAsciiModeButton()
         candidateUi.refreshColors()
         // the compact candidate rows live inside candidateUi and re-bind via the delegate
         candidate.refreshColors()
@@ -332,6 +367,7 @@ class InputBarDelegate(override val di: DI) :
 
     override fun onStartInput(info: EditorInfo) {
         evalAlwaysUiState()
+        syncAsciiModeButton()
     }
 
     override fun onWindowAttached(window: BoardWindow) {
@@ -424,5 +460,7 @@ class InputBarDelegate(override val di: DI) :
 
     override fun onRimeOptionUpdated(value: RimeMessage.OptionMessage.Data) {
         alwaysUi.updateButtonsStyle(value.option, value.value)
+        // 中/英按钮标签跟引擎真实态走：Shift、Menu_switch、切 t9 强制回中文都会走这里。
+        if (value.option == "ascii_mode") alwaysUi.updateAsciiMode(value.value)
     }
 }

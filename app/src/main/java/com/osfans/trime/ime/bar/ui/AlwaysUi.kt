@@ -37,6 +37,7 @@ class AlwaysUi(
     private val scope: ThemeScope,
     private val onButtonClick: ((String) -> Unit)? = null,
     private val onCandidateScaleStep: ((Int) -> Unit)? = null,
+    private val onAsciiToggle: (() -> Unit)? = null,
 ) : Ui {
     private val theme: Theme get() = scope.theme
 
@@ -114,6 +115,28 @@ class AlwaysUi(
             }
         }
 
+    /**
+     * 中英文直接切换按钮：位置在左上角三点按钮与候选词倍数按钮之间（爸爸令 2026-12-13）。
+     * 单击切换 rime 的 ascii_mode：中文态显示「中」（点它进英文）、英文态显示「英」。
+     * 标签由 InputBarDelegate 依据 Rime option 回写（[updateAsciiMode]），按钮自身不碰引擎。
+     */
+    private val asciiModeButton =
+        ToolButton(
+            ctx,
+            ToolBar.Button(
+                foreground = ToolBar.Button.Foreground(
+                    fontSize = theme.style.scaledCandidateTextSize * 0.75f,
+                ),
+            ),
+            scope,
+        ).apply {
+            setTextLabel(ASCII_LABEL_CN)
+            contentDescription = "切换中英文输入（当前中文）"
+            setOnClickListener {
+                post { onAsciiToggle?.invoke() }
+            }
+        }
+
     private val animator =
         ViewAnimator(ctx).apply {
             add(buttonsUi.root, lParams(matchParent, matchParent))
@@ -138,9 +161,16 @@ class AlwaysUi(
             },
         )
         add(
-            candidateScaleButton,
+            asciiModeButton,
             lParams(wrapContent, scaleHeight) {
                 after(leftMostButton)
+                centerVertically()
+            },
+        )
+        add(
+            candidateScaleButton,
+            lParams(wrapContent, scaleHeight) {
+                after(asciiModeButton)
                 centerVertically()
             },
         )
@@ -191,9 +221,17 @@ class AlwaysUi(
         updateLeftMostButton(state)
     }
 
+    /** 同步中英文按钮标签：英文态（ascii_mode=true）显示「英」，中文态显示「中」。 */
+    fun updateAsciiMode(enabled: Boolean) {
+        asciiModeButton.setTextLabel(if (enabled) ASCII_LABEL_EN else ASCII_LABEL_CN)
+        asciiModeButton.contentDescription =
+            if (enabled) "切换中英文输入（当前英文）" else "切换中英文输入（当前中文）"
+    }
+
     /** Restyles the toolbar area after a scheme switch. */
     fun refreshColors() {
         leftMostButton.refreshColors()
+        asciiModeButton.refreshColors()
         candidateScaleButton.refreshColors()
         hideKeyboardButton.refreshColors()
         buttonsUi.refreshColors()
@@ -219,5 +257,11 @@ class AlwaysUi(
             width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             height = buttonHeight
         }
+    }
+
+    companion object {
+        /** 中英文切换按钮的两种标签：中文态=「中」，英文态（ascii_mode=true）=「英」。 */
+        const val ASCII_LABEL_CN = "中"
+        const val ASCII_LABEL_EN = "英"
     }
 }
