@@ -19,6 +19,7 @@ import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
+import kotlin.math.min
 
 class CandidateUi(
     override val ctx: Context,
@@ -32,11 +33,21 @@ class CandidateUi(
             visibility = View.INVISIBLE
         }
 
+    /**
+     * 展开按钮宽度上限（dp）。
+     *
+     * 原本按钮是「正方形 = 候选栏整行高度」，在高倍数下 4× 会占到 560px 宽（屏宽的一半），
+     * 候选区被压到 666px，长候选只能靠缩字硬塞。这里只放大触控高度，宽度封顶，
+     * 把横向空间还给候选词。
+     */
+    private val unrollButtonWidth
+        get() = ctx.dp(min(theme.style.scaledCandidateBarHeight, UNROLL_BUTTON_MAX_WIDTH_DP))
+
     override val root =
         ctx.constraintLayout {
             add(
                 unrollButton,
-                lParams(dp(theme.style.scaledCandidateBarHeight)) {
+                lParams(unrollButtonWidth) {
                     centerVertically()
                     endOfParent()
                 },
@@ -54,5 +65,10 @@ class CandidateUi(
     /** Restyles the candidate bar after a scheme switch. */
     fun refreshColors() {
         unrollButton.refreshColors()
+    }
+
+    private companion object {
+        /** 展开按钮宽度上限（dp）：高倍数下不让它按整行高度撑成方块吃掉候选区。 */
+        const val UNROLL_BUTTON_MAX_WIDTH_DP = 56
     }
 }

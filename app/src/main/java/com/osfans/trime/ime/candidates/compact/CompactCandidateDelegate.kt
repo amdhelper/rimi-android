@@ -6,6 +6,7 @@
 package com.osfans.trime.ime.candidates.compact
 
 import android.content.res.Configuration
+import android.graphics.Paint
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
 import android.view.ContextThemeWrapper
@@ -14,15 +15,20 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.flexbox.FlexboxLayoutManager
 import com.osfans.trime.R
+import com.osfans.trime.core.CandidateProto
 import com.osfans.trime.core.Candidates
 import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.data.prefs.CandidateScale
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
+import com.osfans.trime.data.theme.model.scaledCandidateTextSize
+import com.osfans.trime.data.theme.model.scaledCommentTextSize
 import com.osfans.trime.ime.bar.InputBarDelegate
 import com.osfans.trime.ime.bar.UnrollButtonStateMachine
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
+import com.osfans.trime.ime.candidates.CandidateBarFit
 import com.osfans.trime.ime.candidates.unrolled.decoration.FlexboxVerticalDecoration
 import com.osfans.trime.ime.core.InputView
 import com.osfans.trime.ime.core.TrimeInputMethodService
@@ -150,6 +156,88 @@ class CompactCandidateDelegate(override val di: DI) :
         layoutFlexGrow = flexGrow
     }
 
+    private val measureTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val measureCommentPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /**
+     * 按候选栏可用宽度算候选项的字号档位。
+     *
+     * 候选栏是单行 flexbox，默认 `flexShrink = 1`：候选总宽超屏时每条会被等比例压窄，
+     * [com.osfans.trime.ime.candidates.CandidateItemUi] 的 AutoScaleTextView 再把文字
+     * 整体缩放——英文/密码这种长串一打长，整排候选就一起塌成又小又暗的一行。
+     * 这里改成先整档退字号（每档 5%），放得下就保持倍数原字号，最低只退到
+     * [CandidateBarFit.minStep]（当前倍数的 50%，且不低于 1× 基础字号）。
+     */
+    private fun computeTextSizeStep(candidates: Array<CandidateProto>): Float {
+        val available = availableWidth()
+        if (available <= 0f || candidates.isEmpty()) return 1f
+        val limit = available * CandidateBarFit.SAFETY
+        return CandidateBarFit.fitStep(CandidateScale.current()) { step ->
+            requiredWidth(candidates, step) <= limit
+        }
+    }
+
+    /** 候选栏可用宽度（px）；未布局时为 0。 */
+    private fun availableWidth(): Float {
+        val w = view.width
+        return if (w > 0) w.toFloat() else 0f
+    }
+
+    private fun prepareMeasurePaints(step: Float) {
+        val style = theme.style
+        measureTextPaint.typeface = theme.fonts.candidate
+        measureTextPaint.textSize = style.scaledCandidateTextSize * step
+        measureCommentPaint.typeface = theme.fonts.comment
+        measureCommentPaint.textSize = style.scaledCommentTextSize * step
+    }
+
+    private fun itemWidthOf(candidate: CandidateProto): Float {
+        var width = itemPadding + measureTextPaint.measureText(candidate.text)
+        if (candidate.comment.isNotEmpty()) {
+            width += commentGap + measureCommentPaint.measureText(candidate.comment)
+        }
+        return max(width, minItemWidth)
+    }
+
+    private fun requiredWidth(
+        candidates: Array<CandidateProto>,
+        step: Float,
+    ): Float {
+        prepareMeasurePaints(step)
+        var total = 0f
+        candidates.forEachIndexed { index, candidate ->
+            total += itemWidthOf(candidate)
+            if (index > 0) total += itemSpacing
+        }
+        return total
+    }
+
+    /**
+     * 退到最低档还是放不下时，只显示放得下的前几条（至少 1 条），
+     * 剩下的交给候选栏右侧「展开」按钮的整屏候选窗，绝不把字压到看不清。
+     */
+    private fun visibleCountAt(
+        candidates: Array<CandidateProto>,
+        step: Float,
+        limit: Float,
+    ): Int {
+        prepareMeasurePaints(step)
+        var total = 0f
+        var count = 0
+        for (candidate in candidates) {
+            val width = itemWidthOf(candidate) + if (count > 0) itemSpacing else 0f
+            if (count > 0 && total + width > limit) break
+            total += width
+            count++
+        }
+        return max(count, 1).coerceAtMost(candidates.size)
+    }
+
+    private val itemPadding: Float get() = context.dp(theme.style.candidatePadding).toFloat() * 2
+    private val commentGap: Float get() = context.dp(1).toFloat()
+    private val minItemWidth: Float get() = context.dp(CandidateBarFit.MIN_ITEM_WIDTH_DP).toFloat()
+    private val itemSpacing: Float get() = separatorDrawable.intrinsicWidth.toFloat()
+
     val layoutManager by lazy {
         object : FlexboxLayoutManager(context) {
             override fun canScrollHorizontally(): Boolean = false
@@ -198,6 +286,10 @@ class CompactCandidateDelegate(override val di: DI) :
                     val maxSpanCount = maxSpanCountPref.getValue()
                     layoutMinWidth = w / maxSpanCount - separatorDrawable.intrinsicWidth
                 }
+                // 候选栏宽度变了（横竖屏切换），字号档位要按新宽度重算
+                if (w != oldw) {
+                    post { lastData?.let { applyCandidateList(it) } }
+                }
             }
         }
         context.recyclerView(R.id.candidate_view) {
@@ -226,10 +318,29 @@ class CompactCandidateDelegate(override val di: DI) :
         val filter = activeFilterPinyin
         val filtered =
             ChinesePinyinHelper.filterAndSortCandidatesWithIndices(data.candidates, filter.orEmpty())
-        val candidates = filtered.candidates
-        displayToOriginalIndices = filtered.originalIndices
+        val allCandidates = filtered.candidates
         // 高亮下标也是 Rime 原始下标，重排后要换算成显示位置，否则高亮会落在错词上。
         val highlighted = filtered.displayIndex(data.highlighted)
+
+        // 先按宽度退字号档位；退到最低档仍放不下时只显示放得下的前几条，
+        // 让 flexbox 没有机会把整排候选等比压成密密麻麻的小字。
+        val step = computeTextSizeStep(allCandidates)
+        val available = availableWidth()
+        val limit = available * CandidateBarFit.SAFETY
+        val shownCount =
+            if (available > 0f && requiredWidth(allCandidates, step) > limit) {
+                visibleCountAt(allCandidates, step, limit)
+            } else {
+                allCandidates.size
+            }
+        val candidates = if (shownCount < allCandidates.size) allCandidates.take(shownCount).toTypedArray() else allCandidates
+        displayToOriginalIndices =
+            if (shownCount < filtered.originalIndices.size) {
+                filtered.originalIndices.copyOf(shownCount)
+            } else {
+                filtered.originalIndices
+            }
+        val shownHighlighted = if (highlighted in candidates.indices) highlighted else -1
 
         val maxSpanCount = maxSpanCountPref.getValue()
 
@@ -256,7 +367,8 @@ class CompactCandidateDelegate(override val di: DI) :
         }
 
         adapter.updateLayoutParams(layoutMinWidth, layoutFlexGrow)
-        adapter.updateCandidates(candidates, total, highlighted)
+        adapter.updateTextSizeStep(step)
+        adapter.updateCandidates(candidates, total, shownHighlighted)
 
         // not sure why empty candidates won't trigger `FlexboxLayoutManager#onLayoutCompleted()`
         if (candidates.isEmpty()) {

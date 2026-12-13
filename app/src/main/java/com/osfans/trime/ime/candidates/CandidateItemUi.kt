@@ -62,6 +62,9 @@ class CandidateItemUi(
     private val hlTextColor: Int get() = scope.colors.hilitedCandidateTextColor
     private val hlBackColor: Int get() = scope.colors.hilitedCandidateBackColor
 
+    /** 当前字号档位（1f = 候选倍数原字号），见 [CandidateBarFit]。 */
+    private var textSizeStep = 1f
+
     private val commentPosition = theme.style.commentPosition
     private val commentVerticalBias = theme.style.commentVerticalBias
     private val candidateTextVerticalBias = theme.style.candidateTextVerticalBias
@@ -159,6 +162,17 @@ class CandidateItemUi(
                 gravity = gravityCenter
             },
         )
+    }
+
+    /**
+     * 候选栏自动退避时按档位缩放字号（1f = 当前倍数的原字号）。
+     * 只在档位变化时改字号，避免每次绑定都触发重新排版。
+     */
+    fun applyTextSizeStep(step: Float) {
+        if (step == textSizeStep) return
+        textSizeStep = step
+        text.textSize = textSize * step
+        comment.textSize = commentSize * step
     }
 
     @SuppressLint("UseKtx")
