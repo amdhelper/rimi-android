@@ -1255,9 +1255,18 @@ preset_keyboards:
   # 所以九宫格声明 ascii_keyboard: en，切英文时整体换成这台 26 键英文键盘。
   en:
     __include: /preset_keyboards/qwerty
-    name: 英文26键
+    name: 英文26键（直出）
     ascii_mode: 1
     reset_ascii_mode: true #显示键盘时强制西文态
+    lock: true
+  # 英文方案（schema: rimi_en）专用键盘：26 键、不直出（ascii_mode 0），
+  # 打字走英文词库 → 候选栏有英文候选。与上面的 en（ascii 直出，密码框用）分工不同：
+  # en = 按键直出无候选；rimi_en = 真英文方案有候选（2026-12-13 爸爸令）。
+  rimi_en:
+    __include: /preset_keyboards/qwerty
+    name: 英文26键
+    ascii_mode: 0
+    reset_ascii_mode: true
     lock: true
   # 九宫格（T9）：键只发数字，拼音由 t9 方案把音节映射成数字来匹配。
   # 2026-11-08 爸爸令（UI 改版）：

@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.core.Candidates
 import com.osfans.trime.core.RimeMessage
+import com.osfans.trime.core.SchemaItem
 import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.db.ClipboardHelper
@@ -79,6 +80,11 @@ class InputBarDelegate(override val di: DI) :
     val themedHeight = theme.style.scaledCandidateBarHeight
 
     private val prefs = AppPrefs.defaultInstance()
+
+    /** 语言切换用的轻量偏好（记住上次的中文方案，切回中文时还原 t9 / 26 键）。 */
+    private val langPrefs by lazy {
+        context.getSharedPreferences("rimi_language", android.content.Context.MODE_PRIVATE)
+    }
 
     private val hideQuickBar by prefs.keyboard.hideInputBar
 
@@ -218,33 +224,46 @@ class InputBarDelegate(override val di: DI) :
     }
 
     /**
-     * 中英文直接切换（工具栏「中/英」按钮）：翻转 rime 的 ascii_mode。
+     * 中英文切换（工具栏「中/英」按钮）。
      *
-     * 语义与键盘 Shift / Mode_switch 键一致：正在拼音组合时切到英文，
-     * 先把已有字母原样上屏再清空组合，避免残留拼音串卡在引擎里。
+     * 🔥 2026-12-13 爸爸实测：只翻 ascii_mode 时英文是「直出」——librime 的
+     * ascii_composer 命中字母就直接上屏，**没有任何候选词**（九宫格还会只剩数字键）。
+     * 所以这里改成切方案：
+     *   中文方案 → rimi_en（真英文方案，词库 rimi.en，打字出英文候选）
+     *   rimi_en  → 上次用的中文方案（t9 九宫格 / rimi 26 键），默认 t9
+     * 上次中文方案记在 SharedPreferences（RIME 的 previously_selected_schema 会被
+     * 英文方案覆盖，不能当来源）。切完 attachWindow(KeyboardWindow) 让
+     * onRimeSchemaUpdated 按新方案换键盘（rimi_en / t9 各有一台 preset keyboard）。
      */
     private fun toggleAsciiMode() {
         rime.launchOnReady { api ->
             service.lifecycleScope.launch {
-                val asciiEnabled = api.getRuntimeOption("ascii_mode")
-                val isComposing = api.statusCached.isComposing
-                api.setRuntimeOption("ascii_mode", !asciiEnabled)
-                if (!asciiEnabled && isComposing) {
-                    api.getRawInput().takeIf { it.isNotEmpty() }?.let {
-                        service.commitText(it)
-                        api.clearComposition()
-                    }
+                val current = api.statusCached.schemaId
+                if (current == EN_SCHEMA_ID) {
+                    val back =
+                        langPrefs.getString(KEY_LAST_CHINESE_SCHEMA, DEFAULT_CHINESE_SCHEMA)
+                            ?: DEFAULT_CHINESE_SCHEMA
+                    api.selectSchema(back)
+                    // ascii_mode 是全局开关：不关掉的话九宫格/英文方案都会变成「直出不进候选」
+                    api.setRuntimeOption("ascii_mode", false)
+                    Timber.i("语言切换: rimi_en → $back")
+                } else {
+                    langPrefs.edit().putString(KEY_LAST_CHINESE_SCHEMA, current).apply()
+                    api.selectSchema(EN_SCHEMA_ID)
+                    api.setRuntimeOption("ascii_mode", false)
+                    Timber.i("语言切换: $current → rimi_en")
                 }
+                windowManager.attachWindow(KeyboardWindow)
             }
         }
     }
 
-    /** 用引擎真实值回填「中/英」按钮标签（启动、切方案、外部改 option 都要同步）。 */
+    /** 用当前方案回填「中/英」按钮标签（中文方案显示「中」，rimi_en 显示「英」）。 */
     private fun syncAsciiModeButton() {
         rime.launchOnReady { api ->
-            val enabled = api.getRuntimeOption("ascii_mode")
+            val english = api.statusCached.schemaId == EN_SCHEMA_ID
             ContextCompat.getMainExecutor(context).execute {
-                alwaysUi.updateAsciiMode(enabled)
+                alwaysUi.updateAsciiMode(english)
             }
         }
     }
@@ -460,7 +479,23 @@ class InputBarDelegate(override val di: DI) :
 
     override fun onRimeOptionUpdated(value: RimeMessage.OptionMessage.Data) {
         alwaysUi.updateButtonsStyle(value.option, value.value)
-        // 中/英按钮标签跟引擎真实态走：Shift、Menu_switch、切 t9 强制回中文都会走这里。
-        if (value.option == "ascii_mode") alwaysUi.updateAsciiMode(value.value)
+        // 「中/英」标签跟方案走（rimi_en = 英文），不再跟随 ascii_mode：
+        // ascii_mode 是「直出不进候选」，与语言无关（Shift 也会翻它）。
+    }
+
+    /** 切方案（含「中/英」按钮）后刷新标签；键盘切换由 KeyboardWindow 自己跟方案走。 */
+    override fun onRimeSchemaUpdated(schema: SchemaItem) {
+        // 用回调带的 schema.id，别读 statusCached（切换瞬间可能还是旧值）
+        val english = schema.id == EN_SCHEMA_ID
+        ContextCompat.getMainExecutor(context).execute {
+            alwaysUi.updateAsciiMode(english)
+        }
+    }
+
+    private companion object {
+        /** 英文方案 schema_id（见 assets/shared/rimi_en.schema.yaml） */
+        const val EN_SCHEMA_ID = "rimi_en"
+        const val KEY_LAST_CHINESE_SCHEMA = "last_chinese_schema"
+        const val DEFAULT_CHINESE_SCHEMA = "t9"
     }
 }

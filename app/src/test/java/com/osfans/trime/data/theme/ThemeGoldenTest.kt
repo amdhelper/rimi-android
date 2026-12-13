@@ -127,11 +127,12 @@ class ThemeGoldenTest :
                     brightnessDown.send shouldBe "BRIGHTNESS_DOWN"
                 }
 
-                Then("all 20 plain keyboards are decoded with their keys") {
-                    theme.presetKeyboards.size shouldBe 20
+                Then("all 21 plain keyboards are decoded with their keys") {
+                    theme.presetKeyboards.size shouldBe 21
                     theme.presetKeyboards shouldContainKey "default"
                     theme.presetKeyboards shouldContainKey "qwerty0"
                     theme.presetKeyboards shouldContainKey "en"
+                    theme.presetKeyboards shouldContainKey "rimi_en"
                     theme.presetKeyboards shouldContainKey "cangjie5"
                     theme.presetKeyboards shouldContainKey "array30"
 

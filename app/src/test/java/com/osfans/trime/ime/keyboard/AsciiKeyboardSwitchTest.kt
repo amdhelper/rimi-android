@@ -58,7 +58,7 @@ class AsciiKeyboardSwitchTest :
             Then("en 键盘是 qwerty 的强制西文版") {
                 yaml shouldContain "__include: /preset_keyboards/qwerty"
                 val enBlock =
-                    yaml.substringAfter("\n  en:\n").substringBefore("\n  # 九宫格（T9）")
+                    yaml.substringAfter("\n  en:\n").substringBefore("\n  # 英文方案")
                 enBlock shouldContain "ascii_mode: 1"
                 enBlock shouldContain "reset_ascii_mode: true"
                 enBlock.contains("keys:") shouldBe false

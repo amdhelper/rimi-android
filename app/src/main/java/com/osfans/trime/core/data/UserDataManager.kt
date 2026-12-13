@@ -46,6 +46,7 @@ object UserDataManager {
         schema_list:
           - schema: rimi
           - schema: t9
+          - schema: rimi_en
           - schema: luna_pinyin
           - schema: luna_pinyin_simp
     """

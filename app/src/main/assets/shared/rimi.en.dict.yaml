@@ -1,0 +1,15 @@
+# Rime dictionary
+# encoding: utf-8
+#
+# 手机端英文方案词库（schema: rimi_en）
+# ⚠️ 刻意不 import en_dicts/en_full（40 万 ECDICT 词）：那会把 prism 顶到 184MB，
+#    手机端放不下；en_ext（补充权重）+ en（2 万常见词）足够日常英文候选。
+#
+---
+name: rimi.en
+version: "2026-12-13"
+sort: by_weight
+import_tables:
+  - en_dicts/en_ext
+  - en_dicts/en
+...
