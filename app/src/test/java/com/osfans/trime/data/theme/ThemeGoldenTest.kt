@@ -127,10 +127,11 @@ class ThemeGoldenTest :
                     brightnessDown.send shouldBe "BRIGHTNESS_DOWN"
                 }
 
-                Then("all 19 plain keyboards are decoded with their keys") {
-                    theme.presetKeyboards.size shouldBe 19
+                Then("all 20 plain keyboards are decoded with their keys") {
+                    theme.presetKeyboards.size shouldBe 20
                     theme.presetKeyboards shouldContainKey "default"
                     theme.presetKeyboards shouldContainKey "qwerty0"
+                    theme.presetKeyboards shouldContainKey "en"
                     theme.presetKeyboards shouldContainKey "cangjie5"
                     theme.presetKeyboards shouldContainKey "array30"
 
@@ -166,6 +167,20 @@ class ThemeGoldenTest :
                 Then("the pure __include 'scj6' keyboard equals cangjie5") {
                     theme.presetKeyboards.getValue("scj6") shouldBe
                         theme.presetKeyboards.getValue("cangjie5")
+                }
+
+                Then("九宫格声明 ascii_keyboard: en，且 en 是 26 键 qwerty 的西文版") {
+                    // 2026-12-13 爸爸实测：只翻 ascii_mode 时九宫格西文态只剩数字键，
+                    // 必须整台换成英文键盘。en 必须与 qwerty 同键位（肌肉记忆一致）且强制西文。
+                    val t9 = theme.presetKeyboards.getValue("t9")
+                    t9.asciiKeyboard shouldBe "en"
+                    val en = theme.presetKeyboards.getValue("en")
+                    val qwerty = theme.presetKeyboards.getValue("qwerty")
+                    en.asciiMode shouldBe 1
+                    en.resetAsciiMode shouldBe true
+                    en.keys.size shouldBe qwerty.keys.size
+                    en.keys.first().click shouldBe qwerty.keys.first().click
+                    en.asciiKeyboard shouldBe ""
                 }
             }
         }

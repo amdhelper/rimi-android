@@ -1249,6 +1249,16 @@ preset_keyboards:
     - {click: '.', long_click: '>'}
     - {click: '/', long_click: '?'}
     - {click: Return, composing: Return1, long_click: CommitComment, width: 15}
+  # 英文键盘（= 26 键 qwerty 布局的 ascii 版本，2026-12-13 爸爸令）：
+  # 九宫格的西文态按键标签是数字（preset_keys states + toggle: ascii_mode），
+  # 直接翻 ascii_mode 只会得到「数字键盘」——真机实测爸爸点「中/英」正是这个现象。
+  # 所以九宫格声明 ascii_keyboard: en，切英文时整体换成这台 26 键英文键盘。
+  en:
+    __include: /preset_keyboards/qwerty
+    name: 英文26键
+    ascii_mode: 1
+    reset_ascii_mode: true #显示键盘时强制西文态
+    lock: true
   # 九宫格（T9）：键只发数字，拼音由 t9 方案把音节映射成数字来匹配。
   # 2026-11-08 爸爸令（UI 改版）：
   #   ① 一行 3 键 → 一行 4 键；九个主力键整体右移一列，最左列给最常用标点 ，。？
@@ -1264,6 +1274,8 @@ preset_keyboards:
     # 九宫格按键全是数字，一旦 ascii_mode 残留为 true 就只会上屏数字。
     # 这里声明 reset_ascii_mode: true → 每次显示九宫格都强制回到中文（不吃上次的西文状态）。
     reset_ascii_mode: true
+    # 2026-12-13 爸爸令：「中/英」按钮切英文时换成 26 键英文键盘（九宫格西文态只有数字）
+    ascii_keyboard: en
     # ⚠️ width 是「每个键占屏宽的百分比权重」，MAX_TOTAL_WEIGHT=100：
     #    25 → 每键 1/4 屏宽，四键正好一行，第五个键自动换行。
     width: 25

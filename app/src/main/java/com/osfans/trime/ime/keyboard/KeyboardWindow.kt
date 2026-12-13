@@ -373,6 +373,27 @@ class KeyboardWindow(di: DI) :
     private fun isT9KeyboardActive(): Boolean =
         currentKeyboardId == "t9" || rime.run { statusCached }.schemaId == "t9"
 
+    /**
+     * 「中/英」切换后让键盘布局跟上（2026-12-13 爸爸令）。
+     *
+     * 九宫格这类布局的西文态按键标签是数字（preset_keys 的 states + toggle: ascii_mode），
+     * 只翻 ascii_mode 会给用户一台「数字键盘」而不是英文键盘，打不出英文
+     * （真机实测：t9 方案点「中/英」，工具栏显示「英」，键盘却只剩 2/4/5 等数字键）。
+     *
+     * 方案默认键盘声明了 ascii_keyboard（t9 → en）时：
+     *   进西文 → 整台换成英文键盘；回中文 → 换回方案默认键盘。
+     * 26 键 qwerty 不声明 ascii_keyboard（本身就能打英文）→ 原地翻转，不重建键盘。
+     * 只在「当前就是方案默认键盘或其英文键盘」时动作，避免打断符号/数字键盘等临时布局。
+     */
+    private fun followAsciiKeyboard(ascii: Boolean) {
+        val defaultId = smartMatchKeyboard()
+        val asciiId = theme.presetKeyboards[defaultId]?.asciiKeyboard.orEmpty()
+        if (asciiId.isEmpty() || !presetKeyboardIds.contains(asciiId)) return
+        if (currentKeyboardId != defaultId && currentKeyboardId != asciiId) return
+        val want = if (ascii) asciiId else defaultId
+        if (currentKeyboardId != want) switchKeyboard(want)
+    }
+
     override fun onCompositionUpdate(data: CompositionProto) {
         if (!isT9KeyboardActive() || rime.run { statusCached }.isAsciiMode) {
             resetT9LeftKeys()
@@ -485,9 +506,11 @@ class KeyboardWindow(di: DI) :
                 }
             }
 
-            option == "ascii_mode" && !value.value -> {
+            option == "ascii_mode" -> {
                 // 回到中文时，释放 Shift 锁定
-                activeKeyboard?.resetShift()
+                if (!value.value) activeKeyboard?.resetShift()
+                // 中英文状态变了，键盘布局要跟着换（九宫格西文态只有数字，不能当英文键盘）
+                followAsciiKeyboard(value.value)
             }
         }
         currentKeyboardView?.invalidateAllKeys()
