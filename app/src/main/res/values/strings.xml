@@ -305,6 +305,18 @@
     <string name="rimi_voice_permission_granted">Granted — the 🎤 key on the keyboard is ready</string>
     <string name="rimi_voice_permission_denied">Not granted — tap here to allow the microphone</string>
     <string name="rimi_voice_summary">Dictate straight into the text field via the Zoom paraformer channel (requires a wumi account)</string>
+    <string name="rimi_offline_asr_fallback">Offline fallback (SenseVoice)</string>
+    <string name="rimi_offline_asr_fallback_summary">When cloud transcription fails or the daily quota is used up, transcribe on-device with the offline model</string>
+    <string name="rimi_offline_model">Offline voice model (SenseVoice)</string>
+    <string name="rimi_offline_model_installed">Installed — ready for offline dictation when the cloud is unavailable</string>
+    <string name="rimi_offline_model_not_installed">Not installed — tap to download (~239 MB, Wi-Fi recommended)</string>
+    <string name="rimi_offline_model_download_confirm">Download the SenseVoice offline model (~239 MB)? Wi-Fi is recommended. The model is stored inside the app and can be deleted at any time; cloud transcription stays the default.</string>
+    <string name="rimi_offline_model_downloading">Downloading… %1$d%%</string>
+    <string name="rimi_offline_model_downloading_busy">Download already in progress</string>
+    <string name="rimi_offline_model_download_done">Offline voice model installed</string>
+    <string name="rimi_offline_model_download_failed">Offline model download failed: %1$s</string>
+    <string name="rimi_offline_model_delete">Delete offline model</string>
+    <string name="rimi_offline_model_delete_confirm">Delete the offline voice model? Cloud transcription is not affected.</string>
     <string name="rimi_cloud_server_category">Server</string>
     <string name="rimi_cloud_server">Server address</string>
 

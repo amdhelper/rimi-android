@@ -27,6 +27,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.osfans.trime.data.rimi.DictationRevealSpec
 import com.osfans.trime.data.rimi.RimiCloud
+import com.osfans.trime.data.rimi.RimiOfflineAsr
 import com.osfans.trime.data.rimi.RimiStreamAsr
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.util.AppUtils
@@ -441,6 +442,28 @@ object VoiceInputController {
                 error = e.message ?: e.toString()
             }
             val draft = draftJob.await()
+            // 🔥 2026-12-25 离线兜底（P1-4）：云端不可用/空结果/额度用尽 → 本机 SenseVoice。
+            // 云端 paraformer 仍是主力；只有它失败（或返回空串）且模型已装、开关开着才兜底。
+            var offlineUsed = false
+            if (RimiOfflineAsr.shouldFallback(
+                    text.isNullOrBlank(),
+                    RimiOfflineAsr.isInstalled(),
+                    RimiOfflineAsr.fallbackEnabled,
+                )
+            ) {
+                val offline = runCatching {
+                    withContext(Dispatchers.IO) { RimiOfflineAsr.transcribe(wav) }
+                }.getOrElse {
+                    Timber.w(it, "Voice input offline fallback failed")
+                    null
+                }
+                if (!offline.isNullOrBlank()) {
+                    text = offline
+                    offlineUsed = true
+                    error = null
+                    Timber.i("Voice input: 云端不可用，离线模型兜底成功 (%d chars)", offline.length)
+                }
+            }
             val cleaned =
                 text?.takeIf { it.isNotBlank() }
                     ?: draft?.takeIf { it.isNotBlank() }
@@ -448,7 +471,13 @@ object VoiceInputController {
                 Timber.i("Voice input: 离线终稿为空，采用流式草稿兜底 (%d chars)", cleaned.length)
             }
             recorder = null
-            Timber.i("Voice input result: text=%s error=%s draft=%s", text, error, draft)
+            Timber.i(
+                "Voice input result: text=%s error=%s draft=%s offline=%s",
+                text,
+                error,
+                draft,
+                offlineUsed,
+            )
             withContext(Dispatchers.Main) {
                 when {
                     cleaned != null -> revealAndFly(service, cleaned)

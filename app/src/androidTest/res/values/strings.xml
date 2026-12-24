@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  androidTest APK 独立资源包：主工程的 resValue trime_app_name 指向 @string/app_name_debug，
+  但测试 APK（com.rimi.ime.debug.test）不继承主工程 strings.xml → 链接期报
+  resource string/app_name_debug not found。这里给测试包补上同名资源即可（仅影响测试 APK）。
+-->
+<resources>
+    <string name="app_name_debug">Zoom (Debug)</string>
+    <string name="app_name_release">Zoom</string>
+    <string name="trime_app_name">Zoom (Debug)</string>
+</resources>

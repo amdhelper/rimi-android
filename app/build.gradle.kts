@@ -29,6 +29,7 @@ android {
         versionName = "0.1.28"
 
         multiDexEnabled = true
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BUILDER", "\"${project.builder}\"")
         buildConfigField("long", "BUILD_TIMESTAMP", project.buildTimestamp)
         buildConfigField("String", "BUILD_COMMIT_HASH", "\"${project.buildCommitHash}\"")
@@ -135,6 +136,10 @@ ksp {
 
 dependencies {
     ksp(project(":codegen"))
+    // 离线语音兜底（P1-4，2026-12-25）：sherpa-onnx 官方 AAR（Apache-2.0，v2.0.4，
+    // sha256 1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc）。
+    // 含 arm64-v8a/armeabi-v7a/x86/x86_64，由 splits.abi 按 ABI 分片，不撑大单包。
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.eddsa)
@@ -180,6 +185,8 @@ dependencies {
     testImplementation(libs.kotest.runner.junit5)
     testImplementation(libs.kotest.assertions.core)
     androidTestImplementation(libs.junit)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 configurations {

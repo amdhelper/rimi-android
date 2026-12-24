@@ -25,6 +25,7 @@ import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.data.rimi.RimiCloud
 import com.osfans.trime.data.rimi.RimiDictSync
 import com.osfans.trime.data.rimi.RimiLoginRequest
+import com.osfans.trime.data.rimi.RimiOfflineAsr
 import com.osfans.trime.ui.common.PaddingPreferenceFragment
 import com.osfans.trime.ui.common.withLoadingDialog
 import com.osfans.trime.util.addCategory
@@ -47,6 +48,10 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
     private lateinit var statusPreference: Preference
     private lateinit var serverPreference: Preference
     private lateinit var voicePermissionPreference: Preference
+    private lateinit var offlineAsrFallbackPreference: SwitchPreferenceCompat
+    private lateinit var offlineModelPreference: Preference
+    private lateinit var offlineModelDeletePreference: Preference
+    private var offlineModelDownloading = false
 
     /**
      * 手动创建的对话框挂在 Activity 窗口上，不会随 Fragment 销毁。
@@ -218,6 +223,43 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
                             }
                         },
                     )
+                    // 🔥 2026-12-25 离线语音兜底（P1-4）：云端不可用/额度用尽 → 本机 SenseVoice
+                    addPreference(
+                        SwitchPreferenceCompat(ctx).apply {
+                            offlineAsrFallbackPreference = this
+                            key = "rimi_offline_asr_fallback"
+                            isPersistent = false
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_offline_asr_fallback)
+                            setSummary(R.string.rimi_offline_asr_fallback_summary)
+                            setOnPreferenceChangeListener { _, newValue ->
+                                RimiOfflineAsr.fallbackEnabled = newValue as Boolean
+                                true
+                            }
+                        },
+                    )
+                    addPreference(
+                        Preference(ctx).apply {
+                            offlineModelPreference = this
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_offline_model)
+                            setOnPreferenceClickListener {
+                                promptDownloadOfflineModel()
+                                true
+                            }
+                        },
+                    )
+                    addPreference(
+                        Preference(ctx).apply {
+                            offlineModelDeletePreference = this
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_offline_model_delete)
+                            setOnPreferenceClickListener {
+                                confirmDeleteOfflineModel()
+                                true
+                            }
+                        },
+                    )
                 }
             }
     }
@@ -262,6 +304,19 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
             } else {
                 getString(R.string.rimi_voice_permission_denied)
             }
+        offlineAsrFallbackPreference.isChecked = RimiOfflineAsr.fallbackEnabled
+        val offlineInstalled = RimiOfflineAsr.isInstalled()
+        offlineModelPreference.isEnabled = !offlineModelDownloading
+        if (!offlineModelDownloading) {
+            offlineModelPreference.summary =
+                if (offlineInstalled) {
+                    getString(R.string.rimi_offline_model_installed)
+                } else {
+                    getString(R.string.rimi_offline_model_not_installed)
+                }
+        }
+        offlineModelDeletePreference.isVisible = offlineInstalled && !offlineModelDownloading
+        offlineModelDeletePreference.isEnabled = !offlineModelDownloading
         statusPreference.summary =
             when {
                 !loggedIn -> getString(R.string.rimi_cloud_account_not_logged_in)
@@ -387,6 +442,73 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
             }
             refreshUi()
         }
+    }
+
+    // ---------------- 离线语音模型（SenseVoice，2026-12-25 P1-4） ----------------
+
+    private fun promptDownloadOfflineModel() {
+        val ctx = context ?: return
+        if (offlineModelDownloading) {
+            ctx.toast(R.string.rimi_offline_model_downloading_busy)
+            return
+        }
+        if (RimiOfflineAsr.isInstalled()) {
+            ctx.toast(R.string.rimi_offline_model_installed)
+            return
+        }
+        AlertDialog
+            .Builder(ctx)
+            .setTitle(R.string.rimi_offline_model)
+            .setMessage(R.string.rimi_offline_model_download_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> downloadOfflineModel() }
+            .create()
+            .showTracked()
+    }
+
+    private fun downloadOfflineModel() {
+        val ctx = context ?: return
+        if (offlineModelDownloading) return
+        offlineModelDownloading = true
+        offlineModelPreference.isEnabled = false
+        offlineModelPreference.summary = getString(R.string.rimi_offline_model_downloading, 0)
+        lifecycleScope.launch {
+            var error: String? = null
+            try {
+                RimiOfflineAsr.download { done, total ->
+                    val pct = if (total > 0) ((done * 100) / total).toInt() else 0
+                    activity?.runOnUiThread {
+                        if (isAdded) {
+                            offlineModelPreference.summary =
+                                getString(R.string.rimi_offline_model_downloading, pct)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                error = e.message ?: e.toString()
+            }
+            offlineModelDownloading = false
+            if (error != null) {
+                ctx.toast(getString(R.string.rimi_offline_model_download_failed, error))
+            } else {
+                ctx.toast(R.string.rimi_offline_model_download_done)
+            }
+            refreshUi()
+        }
+    }
+
+    private fun confirmDeleteOfflineModel() {
+        val ctx = context ?: return
+        AlertDialog
+            .Builder(ctx)
+            .setTitle(R.string.rimi_offline_model_delete)
+            .setMessage(R.string.rimi_offline_model_delete_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                runCatching { RimiOfflineAsr.delete() }
+                refreshUi()
+            }.create()
+            .showTracked()
     }
 
     private fun promptServer() {

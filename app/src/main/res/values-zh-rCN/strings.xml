@@ -304,6 +304,18 @@
     <string name="rimi_voice_permission_granted">已授权，键盘上的 🎤 可以直接说话</string>
     <string name="rimi_voice_permission_denied">未授权：点击这里授予麦克风权限</string>
     <string name="rimi_voice_summary">说话直接上屏（识别走paraformer 语音通道，需要登录 wumi 账户）</string>
+    <string name="rimi_offline_asr_fallback">离线兜底（SenseVoice）</string>
+    <string name="rimi_offline_asr_fallback_summary">云端转写失败或当日额度用尽时，改用本机离线模型识别</string>
+    <string name="rimi_offline_model">离线语音模型（SenseVoice）</string>
+    <string name="rimi_offline_model_installed">已安装 — 云端不可用时自动离线识别</string>
+    <string name="rimi_offline_model_not_installed">未安装 — 点击下载（约 239MB，建议连 Wi-Fi）</string>
+    <string name="rimi_offline_model_download_confirm">下载 SenseVoice 离线语音模型（约 239MB）？建议连 Wi-Fi。模型保存在 App 内，可随时删除；云端转写仍是主力。</string>
+    <string name="rimi_offline_model_downloading">下载中… %1$d%%</string>
+    <string name="rimi_offline_model_downloading_busy">正在下载中，请稍候</string>
+    <string name="rimi_offline_model_download_done">离线语音模型已安装</string>
+    <string name="rimi_offline_model_download_failed">离线模型下载失败：%1$s</string>
+    <string name="rimi_offline_model_delete">删除离线模型</string>
+    <string name="rimi_offline_model_delete_confirm">删除离线语音模型？云端转写不受影响。</string>
     <string name="rimi_cloud_server_category">服务器</string>
     <string name="rimi_cloud_server">服务器地址</string>
 
