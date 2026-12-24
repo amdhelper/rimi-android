@@ -99,6 +99,19 @@ emoji:
   opencc_config: emoji.json
   inherit_comment: false
 
+# 语法模型（librime-octagram，长句整句选词；P0-1 拿自万象方案对标）
+# 模型文件 wanxiang-lts-zh-hans.gram 由 scripts/rimi-grammar install 下载到
+# ~/.local/share/rimi/grammar/ 并软链到 RIME 目录。文件缺失时 octagram 只打一行
+# ERROR 日志、自动退化为无语法模型（2026-12-25 实测：候选正常，不崩）。
+grammar:
+  language: wanxiang-lts-zh-hans
+  collocation_max_length: 6
+  collocation_min_length: 2
+  collocation_penalty: -14
+  non_collocation_penalty: -6
+  weak_collocation_penalty: -100
+  rear_penalty: -18
+
 # 拼写规则：容错+简拼（联想能力的基础）
 speller:
   alphabet: zyxwvutsrqponmlkjihgfedcba
