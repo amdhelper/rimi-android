@@ -16,6 +16,11 @@
 -keep class com.yuyan.inputmethod.core.HandWriting { *; }
 -keep class com.yuyan.inputmethod.core.HandWriting$* { *; }
 
+# sherpa-onnx（Apache-2.0，离线语音兜底，P1-4）：libsherpa-onnx-jni.so 按
+# Java_com_k2fsa_sherpa_onnx_* 查 JNI 符号，OfflineRecognizer 等类不可改名/收缩。
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-dontwarn com.k2fsa.sherpa.onnx.**
+
 # remove kotlin null checks
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
     static void checkNotNull(...);
