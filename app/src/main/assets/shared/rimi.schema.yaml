@@ -39,6 +39,12 @@ switches:
   - name: typo_correction  # 按键误触自动修正（lua/typo_correction_filter.lua）
     states: [ 纠错, 原码 ]
     reset: 1
+  - name: tone_hint        # 候选拼音标调（lua/cand_hint_filter.lua）
+    states: [ 注音关, 拼音标调 ]
+    reset: 0
+  - name: gloss_hint       # 候选释义（lua/cand_hint_filter.lua，CC-CEDICT / ECDICT）
+    states: [ 释义关, 候选释义 ]
+    reset: 0
 
 engine:
   processors:
@@ -79,6 +85,7 @@ engine:
     - lua_filter@*typo_correction_filter   # 按键误触自动修正（全拼+简拼，零干扰；轻量模式自动剔除）
     - lua_filter@*en_completion_guard_filter   # 英文前缀补全守卫（en_full 40万词库配套）：
                                                # 存在中文候选时英文前缀补全词沉底（同雾凇）
+    - lua_filter@*cand_hint_filter             # 候选拼音标调 + 候选释义（tone_hint / gloss_hint 开关）
     - simplifier@emoji    # 希腊字母/Emoji 联想（同雾凇拼音，数据在 opencc/others.txt）
     - simplifier
     - uniquifier
