@@ -20,13 +20,17 @@ import com.osfans.trime.R
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.data.rimi.BlockedCandidates
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.ThemePrefs
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.keyboard.InputFeedbackManager
+import com.osfans.trime.util.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import splitties.dimensions.dp
 import splitties.views.dsl.core.withTheme
 import kotlin.math.max
@@ -88,6 +92,28 @@ abstract class BaseInputView(
                     }
                     menu.add(R.string.forget_this_word).setOnMenuItemClickListener {
                         rime.runIfReady { deleteCandidate(idx, global) }
+                        true
+                    }
+                    // 屏蔽该词（P1-5）：写进 blocked_candidates.txt → lua 滤镜整条丢掉它；
+                    // 设置 →「已屏蔽候选」页可恢复。写入后立刻重发一次引擎响应刷新候选栏。
+                    menu.add(R.string.block_this_candidate).setOnMenuItemClickListener {
+                        service.lifecycleScope.launch {
+                            val blocked =
+                                runCatching {
+                                    withContext(Dispatchers.IO) { BlockedCandidates.block(text) }
+                                    rime.runOnReady { refreshResponse() }
+                                }
+                            if (blocked.isSuccess) {
+                                service.toast(service.getString(R.string.candidate_blocked, text))
+                            } else {
+                                service.toast(
+                                    service.getString(
+                                        R.string.candidate_block_failed,
+                                        blocked.exceptionOrNull()?.message ?: "",
+                                    ),
+                                )
+                            }
+                        }
                         true
                     }
                     setOnDismissListener {

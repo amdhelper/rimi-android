@@ -348,4 +348,26 @@
     <string name="handwriting_auto_commit_1s">After 1 second</string>
     <string name="handwriting_auto_commit_1_5s">After 1.5 seconds</string>
     <string name="handwriting_auto_commit_2_5s">After 2.5 seconds</string>
+
+    <string name="block_this_candidate">Block this word</string>
+    <string name="candidate_blocked">Blocked “%1$s” · restore in Settings → Blocked candidates</string>
+    <string name="candidate_block_failed">Failed to block: %1$s</string>
+    <string name="blocked_candidates_title">Blocked candidates</string>
+    <string name="blocked_candidates_hint">Blocked candidates</string>
+    <string name="blocked_candidates_hint_summary">Long-press a candidate and pick “Block this word” to hide it here. Currently %1$d blocked.</string>
+    <string name="blocked_candidates_empty">No blocked words</string>
+    <string name="blocked_candidates_empty_summary">Blocked words never appear in the candidate bar until restored.</string>
+    <string name="blocked_candidates_restore_one">Tap to restore</string>
+    <string name="blocked_candidates_restore_all">Restore all</string>
+    <string name="blocked_candidates_restore_all_summary">Clear the block list so every hidden word comes back to the candidate bar</string>
+    <string name="blocked_candidates_restore_all_confirm">Restore every blocked word? The candidate bar will show them again.</string>
+    <string name="blocked_candidates_restored">Restored “%1$s”</string>
+    <string name="blocked_candidates_restored_all">All blocked words restored</string>
+    <string name="blocked_candidates_failed">Operation failed: %1$s</string>
+
+    <string name="shortcut_recover_keyboard_short">Find keyboard</string>
+    <string name="shortcut_recover_keyboard_long">Find keyboard (re-enable or set default)</string>
+    <string name="recover_keyboard_enable_first">The keyboard was removed from the enabled list. Please tick it in the system input method settings.</string>
+    <string name="recover_keyboard_select_hint">The keyboard is enabled but not active. Pick it in the input method picker.</string>
+    <string name="recover_keyboard_ok">Keyboard is okay: enabled and active.</string>
 </resources>

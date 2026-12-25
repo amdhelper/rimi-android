@@ -45,6 +45,12 @@ switches:
   - name: gloss_hint       # 候选释义（lua/cand_hint_filter.lua，CC-CEDICT / ECDICT）
     states: [ 释义关, 候选释义 ]
     reset: 0
+  - name: block_candidates  # 屏蔽候选（lua/block_candidates_filter.lua）
+    states: [ 屏蔽关, 屏蔽开 ]
+    reset: 1
+  - name: datetime_candidates  # 时间日期/时间戳候选（lua/date_translator.lua）
+    states: [ 时间日期关, 时间日期 ]
+    reset: 1
 
 engine:
   processors:
@@ -72,6 +78,7 @@ engine:
                                       #    多音节词（women/zhongguo）不受影响，所以这个 bug 隐蔽——
                                       #    2026-08-21 用 14 组隔离实验实锤（rimi_t10 英文在前复现、
                                       #    rimi_t14 中文在前修复）。
+    - lua_translator@*date_translator  # 时间日期/时间戳候选（rq/sj/xq/dt/ts/rqzh/rqen；开关 datetime_candidates）
     - table_translator@melt_eng       # 英文联想（同雾凇拼音；缺它打不出英文）
     - table_translator@cn_en          # 中英混合词汇
     - reverse_lookup_translator
@@ -88,6 +95,7 @@ engine:
     - lua_filter@*cand_hint_filter             # 候选拼音标调 + 候选释义（tone_hint / gloss_hint 开关）
     - simplifier@emoji    # 希腊字母/Emoji 联想（同雾凇拼音，数据在 opencc/others.txt）
     - simplifier
+    - lua_filter@*block_candidates_filter      # 屏蔽候选（block_candidates 开关；清单 blocked_candidates.txt）
     - uniquifier
 
 # 按键误触自动修正（lua/typo_correction_filter.lua）

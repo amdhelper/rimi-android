@@ -347,4 +347,26 @@
     <string name="handwriting_auto_commit_1s">停笔 1 秒后</string>
     <string name="handwriting_auto_commit_1_5s">停笔 1.5 秒后</string>
     <string name="handwriting_auto_commit_2_5s">停笔 2.5 秒后</string>
+
+    <string name="block_this_candidate">屏蔽该词</string>
+    <string name="candidate_blocked">已屏蔽「%1$s」· 可在 设置 → 已屏蔽候选 恢复</string>
+    <string name="candidate_block_failed">屏蔽失败：%1$s</string>
+    <string name="blocked_candidates_title">已屏蔽候选</string>
+    <string name="blocked_candidates_hint">屏蔽候选</string>
+    <string name="blocked_candidates_hint_summary">在候选栏长按候选词选「屏蔽该词」会隐藏在这里。当前 %1$d 个。</string>
+    <string name="blocked_candidates_empty">还没有屏蔽任何候选词</string>
+    <string name="blocked_candidates_empty_summary">被屏蔽的词不会出现在候选栏，恢复后立即回来。</string>
+    <string name="blocked_candidates_restore_one">点一下恢复该词</string>
+    <string name="blocked_candidates_restore_all">全部恢复</string>
+    <string name="blocked_candidates_restore_all_summary">清空屏蔽词表，让所有被屏蔽的词重新回到候选栏</string>
+    <string name="blocked_candidates_restore_all_confirm">确定恢复全部被屏蔽的候选词？恢复后候选栏会重新显示它们。</string>
+    <string name="blocked_candidates_restored">已恢复「%1$s」</string>
+    <string name="blocked_candidates_restored_all">已恢复全部屏蔽词</string>
+    <string name="blocked_candidates_failed">操作失败：%1$s</string>
+
+    <string name="shortcut_recover_keyboard_short">找回键盘</string>
+    <string name="shortcut_recover_keyboard_long">找回键盘（重新启用 / 设为默认）</string>
+    <string name="recover_keyboard_enable_first">输入法已被移出启用列表，请在系统输入法设置里勾选「非全盲视障优化输入法」</string>
+    <string name="recover_keyboard_select_hint">输入法已启用但不是当前键盘，请在弹窗里选择它</string>
+    <string name="recover_keyboard_ok">输入法正常：已启用且为当前键盘</string>
 </resources>

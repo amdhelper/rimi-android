@@ -28,6 +28,9 @@ switches:
   - name: ascii_mode
     reset: 0
     states: [ASCII-OFF, ASCII-ON]
+  - name: block_candidates  # 屏蔽候选（lua/block_candidates_filter.lua）
+    states: [ 屏蔽关, 屏蔽开 ]
+    reset: 1
 
 engine:
   processors:
@@ -49,6 +52,7 @@ engine:
     - table_translator
     - punct_translator
   filters:
+    - lua_filter@*block_candidates_filter
     - uniquifier
 
 speller:

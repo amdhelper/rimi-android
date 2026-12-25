@@ -280,4 +280,26 @@
     <string name="handwriting_auto_commit_1s">停筆 1 秒後</string>
     <string name="handwriting_auto_commit_1_5s">停筆 1.5 秒後</string>
     <string name="handwriting_auto_commit_2_5s">停筆 2.5 秒後</string>
+
+    <string name="block_this_candidate">屏蔽該詞</string>
+    <string name="candidate_blocked">已屏蔽「%1$s」· 可在 設定 → 已屏蔽候選 恢復</string>
+    <string name="candidate_block_failed">屏蔽失敗：%1$s</string>
+    <string name="blocked_candidates_title">已屏蔽候選</string>
+    <string name="blocked_candidates_hint">屏蔽候選</string>
+    <string name="blocked_candidates_hint_summary">在候選欄長按候選詞選「屏蔽該詞」會隱藏在這裡。目前 %1$d 個。</string>
+    <string name="blocked_candidates_empty">還沒有屏蔽任何候選詞</string>
+    <string name="blocked_candidates_empty_summary">被屏蔽的詞不會出現在候選欄，恢復後立即回來。</string>
+    <string name="blocked_candidates_restore_one">點一下恢復該詞</string>
+    <string name="blocked_candidates_restore_all">全部恢復</string>
+    <string name="blocked_candidates_restore_all_summary">清空屏蔽詞表，讓所有被屏蔽的詞重新回到候選欄</string>
+    <string name="blocked_candidates_restore_all_confirm">確定恢復全部被屏蔽的候選詞？恢復後候選欄會重新顯示它們。</string>
+    <string name="blocked_candidates_restored">已恢復「%1$s」</string>
+    <string name="blocked_candidates_restored_all">已恢復全部屏蔽詞</string>
+    <string name="blocked_candidates_failed">操作失敗：%1$s</string>
+
+    <string name="shortcut_recover_keyboard_short">找回鍵盤</string>
+    <string name="shortcut_recover_keyboard_long">找回鍵盤（重新啟用 / 設為預設）</string>
+    <string name="recover_keyboard_enable_first">輸入法已被移出啟用列表，請在系統輸入法設定裡勾選「非全盲視障優化輸入法」</string>
+    <string name="recover_keyboard_select_hint">輸入法已啟用但不是目前鍵盤，請在彈窗裡選擇它</string>
+    <string name="recover_keyboard_ok">輸入法正常：已啟用且為目前鍵盤</string>
 </resources>

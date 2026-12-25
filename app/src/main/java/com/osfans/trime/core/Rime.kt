@@ -286,6 +286,10 @@ class Rime :
         emitResponse()
     }
 
+    override suspend fun refreshResponse() = withRimeContext {
+        emitResponse()
+    }
+
     private fun startRime(fullCheck: Boolean) {
         DataManager.sync()
         DataManager.syncExtraOpenCC()

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2026 Rimi community
+  ~ SPDX-License-Identifier: GPL-3.0-or-later
+  -->
+<!-- debug 包名 com.rimi.ime.debug：静态快捷方式必须指向本变体自己的包。 -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_baseline_keyboard_24"
+        android:shortcutId="recover_keyboard"
+        android:shortcutLongLabel="@string/shortcut_recover_keyboard_long"
+        android:shortcutShortLabel="@string/shortcut_recover_keyboard_short">
+        <intent
+            android:action="com.rimi.ime.action.RECOVER_KEYBOARD"
+            android:targetClass="com.osfans.trime.ui.main.MainActivity"
+            android:targetPackage="com.rimi.ime.debug" />
+    </shortcut>
+</shortcuts>

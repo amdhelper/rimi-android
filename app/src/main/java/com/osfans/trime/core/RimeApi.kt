@@ -97,4 +97,12 @@ interface RimeApi {
     ): Array<CandidateProto>
 
     suspend fun setCandidatePagingMode(enabled: Boolean)
+
+    /**
+     * 重新发一份当前引擎响应（候选 / 预编辑 / 状态）。
+     *
+     * 屏蔽候选写入或恢复词表后调用：lua 滤镜每次出候选都重读词表，重发一次就能
+     * 立刻刷新候选栏，不用等下一次按键。
+     */
+    suspend fun refreshResponse()
 }

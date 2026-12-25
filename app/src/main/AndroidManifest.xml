@@ -102,7 +102,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:name=".ui.main.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <!-- 静态快捷方式「找回键盘」入口（P1-5）：收到 action 就执行找回流程 -->
+            <intent-filter>
+                <action android:name="com.rimi.ime.action.RECOVER_KEYBOARD" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".ui.setup.SetupActivity"
@@ -143,6 +149,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 长按图标 → 「找回键盘」静态快捷方式（P1-5） -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity-alias>
 
         <!-- All activities must be declared above <activity-alias> tag -->

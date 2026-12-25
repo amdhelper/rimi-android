@@ -11,6 +11,7 @@ import androidx.navigation.createGraph
 import androidx.navigation.fragment.fragment
 import com.osfans.trime.R
 import com.osfans.trime.ui.main.settings.AdvancedSettingsFragment
+import com.osfans.trime.ui.main.settings.BlockedCandidatesFragment
 import com.osfans.trime.ui.main.settings.CandidatesSettingsFragment
 import com.osfans.trime.ui.main.settings.ClipboardSettingsFragment
 import com.osfans.trime.ui.main.settings.GeneralSettingsFragment
@@ -44,6 +45,9 @@ sealed class NavigationRoute : Parcelable {
 
     @Serializable
     data object RimiDictMarket : NavigationRoute()
+
+    @Serializable
+    data object BlockedCandidates : NavigationRoute()
 
     @Serializable
     data object General : NavigationRoute()
@@ -94,6 +98,9 @@ sealed class NavigationRoute : Parcelable {
             }
             fragment<RimiDictMarketFragment, RimiDictMarket> {
                 label = ctx.getString(R.string.rimi_dict_market)
+            }
+            fragment<BlockedCandidatesFragment, BlockedCandidates> {
+                label = ctx.getString(R.string.blocked_candidates_title)
             }
 
             fragment<GeneralSettingsFragment, General> {

@@ -70,6 +70,11 @@ class MainFragment : PaddingPreferenceFragment() {
                 R.drawable.ic_baseline_add_24,
                 NavigationRoute.RimiDictMarket,
             )
+            addDestinationPreference(
+                R.string.blocked_candidates_title,
+                R.drawable.ic_baseline_block_24,
+                NavigationRoute.BlockedCandidates,
+            )
             addCategory("") {
                 isIconSpaceReserved = false
                 addDestinationPreference(

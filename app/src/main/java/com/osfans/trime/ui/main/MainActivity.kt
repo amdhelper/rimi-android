@@ -37,9 +37,11 @@ import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.soundeffect.SoundEffectManager
 import com.osfans.trime.databinding.ActivityMainBinding
 import com.osfans.trime.ui.setup.SetupActivity
+import com.osfans.trime.util.InputMethodUtils
 import com.osfans.trime.util.item
 import com.osfans.trime.util.parcelable
 import com.osfans.trime.util.startActivity
+import com.osfans.trime.util.toast
 import com.osfans.trime.worker.BackgroundSyncWork
 import splitties.views.topPadding
 
@@ -159,6 +161,8 @@ class MainActivity : AppCompatActivity() {
                 startActivity<SetupActivity>()
             }
 
+            ACTION_RECOVER_KEYBOARD -> recoverKeyboard()
+
             Intent.ACTION_RUN -> {
                 val route = intent.parcelable<NavigationRoute>(EXTRA_SETTINGS_ROUTE) ?: return
                 // 已经在目标页面时直接返回：重复 popBackStack+navigate 会销毁当前 Fragment，
@@ -264,7 +268,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 找回键盘（P1-5）：长按桌面图标 →「找回键盘」快捷方式触发。
+     *
+     * 三种状态分别处理：被移出启用列表 → 直接打开系统输入法设置让用户勾选；
+     * 已启用但不是当前键盘 → 弹系统输入法选择器；都正常 → 明确告诉用户没问题。
+     */
+    private fun recoverKeyboard() {
+        when {
+            !InputMethodUtils.checkIsTrimeEnabled() -> {
+                toast(R.string.recover_keyboard_enable_first)
+                runCatching { InputMethodUtils.showImeEnablerActivity(this) }
+            }
+
+            !InputMethodUtils.checkIsTrimeSelected() -> {
+                toast(R.string.recover_keyboard_select_hint)
+                runCatching { InputMethodUtils.showImePicker() }
+            }
+
+            else -> toast(R.string.recover_keyboard_ok)
+        }
+    }
+
     companion object {
         const val EXTRA_SETTINGS_ROUTE = "${BuildConfig.APPLICATION_ID}.EXTRA_SETTINGS_ROUTE"
+        const val ACTION_RECOVER_KEYBOARD = "com.rimi.ime.action.RECOVER_KEYBOARD"
     }
 }

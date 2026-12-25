@@ -30,6 +30,9 @@ switches:
     states: [ 漢字, 汉字 ]
   - name: ascii_punct
     states: [ 。，, ．， ]
+  - name: block_candidates  # 屏蔽候选（lua/block_candidates_filter.lua，清单 blocked_candidates.txt）
+    states: [ 屏蔽关, 屏蔽开 ]
+    reset: 1
 
 engine:
   processors:
@@ -52,6 +55,7 @@ engine:
     - script_translator
   filters:
     - simplifier
+    - lua_filter@*block_candidates_filter
     - uniquifier
 
 speller:
