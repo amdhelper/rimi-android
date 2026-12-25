@@ -34,6 +34,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
+import com.osfans.trime.TrimeApplication
 import com.osfans.trime.core.KeyModifiers
 import com.osfans.trime.core.KeyValue
 import com.osfans.trime.core.RimeApi
@@ -43,13 +44,13 @@ import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.prefs.CandidateScale
-import java.io.File
 import com.osfans.trime.data.prefs.PreferenceDelegate
 import com.osfans.trime.data.prefs.PreferenceDelegateProvider
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.composition.CandidatesView
+import com.osfans.trime.ime.directboot.DirectBootKeyboardView
 import com.osfans.trime.ime.keyboard.InputFeedbackManager
 import com.osfans.trime.receiver.RimeIntentReceiver
 import com.osfans.trime.util.any
@@ -66,6 +67,7 @@ import kotlinx.coroutines.launch
 import splitties.systemservices.clipboardManager
 import splitties.systemservices.inputMethodManager
 import timber.log.Timber
+import java.io.File
 
 /** [輸入法][InputMethodService]主程序  */
 
@@ -82,8 +84,17 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             private set
     }
 
-    private lateinit var rime: RimeSession
+    /**
+     * Rime 会话：直启（开机未解锁）阶段不创建——此时词库在凭据加密存储里读不到，
+     * 键盘走 [DirectBootKeyboardView]，所有 RIME 相关路径都以 `rime == null` 短路。
+     */
+    private var rime: RimeSession? = null
+    private var directBootKeyboard: DirectBootKeyboardView? = null
     private val jobs = Channel<Job>(capacity = Channel.UNLIMITED)
+
+    /** 直启模式（开机后尚未解锁）：用不依赖 RIME/主题的简化密码键盘。 */
+    private val directBootMode: Boolean
+        get() = TrimeApplication.getInstance().isDirectBootMode
 
     private val prefs = AppPrefs.defaultInstance()
     private lateinit var decorView: View
@@ -173,7 +184,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
      * subsequent operations can start if the prior operation is not finished (suspended),
      * [postRimeJob] ensures that operations are executed sequentially.
      */
-    fun postRimeJob(block: suspend RimeApi.() -> Unit) = postJob(rime.lifecycleScope) { rime.runOnReady(block) }
+    fun postRimeJob(block: suspend RimeApi.() -> Unit) {
+        val session = rime ?: return
+        postJob(session.lifecycleScope) { session.runOnReady(block) }
+    }
 
     private suspend fun updateRimeOption(api: RimeApi) {
         try {
@@ -199,25 +213,29 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     override fun onCreate() {
         instance = this
-        rime = RimeDaemon.createSession(javaClass.name)
-        lifecycleScope.launch {
-            jobs.consumeEach { it.join() }
+        if (!directBootMode) {
+            rime = RimeDaemon.createSession(javaClass.name)
+            lifecycleScope.launch {
+                rime?.run { messageFlow }?.collect {
+                    handleRimeMessage(it)
+                }
+            }
         }
         lifecycleScope.launch {
-            rime.run { messageFlow }.collect {
-                handleRimeMessage(it)
-            }
+            jobs.consumeEach { it.join() }
         }
         recreateInputViewPrefs.forEach {
             it.registerOnChangeListener(recreateInputViewListener)
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         // ensure theme and color managers are initialized after rime is ready
-        lifecycleScope.launch {
-            rime.runOnReady {
-                ThemeManager.init(resources.configuration)
-                ThemeManager.addOnChangedListener(onThemeChangeListener)
-                ColorManager.addOnChangedListener(onColorChangeListener)
+        if (!directBootMode) {
+            lifecycleScope.launch {
+                rime?.runOnReady {
+                    ThemeManager.init(resources.configuration)
+                    ThemeManager.addOnChangedListener(onThemeChangeListener)
+                    ColorManager.addOnChangedListener(onColorChangeListener)
+                }
             }
         }
         InputFeedbackManager.init(this)
@@ -321,7 +339,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     private fun replaceInputView(scope: ThemeScope): InputView {
         scaleLog("replaceInputView enter")
-        val newInputView = InputView(this, rime, scope)
+        val session = rime ?: error("Rime session is not available")
+        val newInputView = InputView(this, session, scope)
         setInputView(newInputView)
         scaleLog("replaceInputView setInputView done")
         inputDeviceManager.setInputView(newInputView)
@@ -330,7 +349,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     private fun replaceCandidateView(scope: ThemeScope): CandidatesView {
-        val newCandidatesView = CandidatesView(this, rime, scope)
+        val session = rime ?: error("Rime session is not available")
+        val newCandidatesView = CandidatesView(this, session, scope)
         contentView.removeView(candidatesView)
         contentView.addView(newCandidatesView)
         inputDeviceManager.setCandidatesView(newCandidatesView)
@@ -383,7 +403,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         ColorManager.removeOnChangedListener(onColorChangeListener)
         super.onDestroy()
         unregisterReceiver(rimeIntentReceiver)
-        RimeDaemon.destroySession(javaClass.name)
+        if (rime != null) {
+            RimeDaemon.destroySession(javaClass.name)
+        }
+        directBootKeyboard = null
     }
 
     private fun handleReturnKey() {
@@ -520,6 +543,19 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     private val floatingHostLocation = intArrayOf(0, 0)
 
     override fun onComputeInsets(outInsets: Insets) {
+        if (directBootMode) {
+            var top = 0
+            directBootKeyboard?.let {
+                it.getLocationInWindow(inputViewLocation)
+                top = inputViewLocation[1]
+            }
+            outInsets.apply {
+                contentTopInsets = top
+                visibleTopInsets = top
+                touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+            }
+            return
+        }
         if (inputDeviceManager.useVirtualKeyboard) {
             val iv = inputView
             // contentTop 必须含候选栏（不透明、盖应用内容）：只报键盘顶会让应用把
@@ -560,6 +596,22 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     override fun onCreateInputView(): View? {
         Timber.d("onCreateInputView")
+        if (directBootMode) {
+            // 直启（开机未解锁）：RIME 词库在凭据加密存储里读不到、主题只能退内置兜底，
+            // 正常键盘路径会出现「有键盘打不出字」；改用内置简化密码键盘直接提交文本。
+            Timber.i("Direct boot mode: using simplified password keyboard")
+            return DirectBootKeyboardView(this).apply {
+                listener =
+                    object : DirectBootKeyboardView.Listener {
+                        override fun onText(text: String) = commitDirectBootText(text)
+
+                        override fun onBackspace() = deleteDirectBootChar()
+
+                        override fun onEnter() = handleReturnKey()
+                    }
+                startInput()
+            }.also { directBootKeyboard = it }
+        }
         val scope = themeScope
         if (scope == null) {
             scaleLog("onCreateInputView DEFERRED themeScope null")
@@ -573,6 +625,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     override fun setInputView(view: View) {
         super.setInputView(view)
+        if (view is DirectBootKeyboardView) {
+            // 简化键盘按内容定高（wrap_content），不能铺满输入区。
+            return
+        }
         val inputArea = contentView.findViewById<FrameLayout>(android.R.id.inputArea)
         inputArea.updateLayoutParams<ViewGroup.LayoutParams> {
             height = ViewGroup.LayoutParams.MATCH_PARENT
@@ -596,6 +652,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     ) {
         composingText = ""
         Timber.d("onStartInput: restarting=$restarting")
+        if (directBootMode) return
         val isNullType = attribute.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
         postRimeJob {
             if (restarting) {
@@ -627,6 +684,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     ) {
         Timber.d("onStartInputView: restarting=$restarting")
         isInputViewShowing = true
+        if (directBootMode) {
+            directBootKeyboard?.startInput()
+            return
+        }
         // 取证回放：adb push hw_replay.flag 后键盘弹出即触发（华为拦自定义广播，不依赖 receiver）。
         com.osfans.trime.data.handwriting.HwTraceReplay.maybeReplay(this)
         InputFeedbackManager.startInput()
@@ -653,6 +714,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         isInputViewShowing = false
+        if (directBootMode) return
         decorLocationUpdated = false
         inputView?.dismissCandidateActionMenu()
         candidatesView?.dismissCandidateActionMenu()
@@ -680,6 +742,33 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         lastCommittedText = text
         composingText = ""
         InputFeedbackManager.textCommitSpeak(text)
+    }
+
+    /** 直启简化键盘：直接提交文本（不经 RIME、不进输入法记忆）。 */
+    private fun commitDirectBootText(text: String) {
+        val ic = currentInputConnection ?: return
+        ic.commitText(text, 1)
+        composingText = ""
+    }
+
+    /** 直启简化键盘：删除光标前一个字符；无输入连接或编辑器不支持时退回 DEL 键事件。 */
+    private fun deleteDirectBootChar() {
+        val ic = currentInputConnection
+        if (ic == null) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            return
+        }
+        val hasSelection = ic.getSelectedText(0)?.isNotEmpty() == true
+        val handled =
+            if (hasSelection) {
+                ic.commitText("", 1)
+                true
+            } else {
+                ic.deleteSurroundingText(1, 0)
+            }
+        if (!handled) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        }
     }
 
     /**
@@ -818,6 +907,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
+        // 直启阶段没有 RIME 会话：硬件按键交给默认实现，不进 forwardKeyEvent。
+        if (directBootMode) return super.onKeyDown(keyCode, event)
         if (inputDeviceManager.evaluateOnKeyDown(event, this)) {
             decorLocationUpdated = false
             forceShowSelf()
@@ -828,7 +919,11 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     override fun onKeyUp(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean = forwardKeyEvent(event) || super.onKeyUp(keyCode, event)
+    ): Boolean = if (directBootMode) {
+        super.onKeyUp(keyCode, event)
+    } else {
+        forwardKeyEvent(event) || super.onKeyUp(keyCode, event)
+    }
 
     // Added in API level 14, deprecated in 29
     // it's needed because editors still use it even on API 36
@@ -1023,10 +1118,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     fun getActiveText(type: Int): String {
-        val rimeComposition = rime.run { compositionCached }
+        val rimeComposition = rime?.run { compositionCached }
         val selected = currentInputConnection?.getSelectedText(0)?.toString()
-        val commitPreview = rimeComposition.commitTextPreview
-        val preedit = rimeComposition.preedit ?: ""
+        val commitPreview = rimeComposition?.commitTextPreview
+        val preedit = rimeComposition?.preedit ?: ""
         val beforeCursor = getTextAroundCursor(1024, before = true) ?: ""
         val afterCursor = getTextAroundCursor(before = false) ?: ""
         val lastCommitted = lastCommittedText
