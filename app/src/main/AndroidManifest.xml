@@ -25,6 +25,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
+        <!-- 拍照识字（P2-6）：系统相册 / 系统相机（Android 11+ 包可见性） -->
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <application
@@ -113,6 +120,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <activity
             android:name=".ui.setup.SetupActivity"
             android:exported="false" />
+
+        <!-- 拍照识字透明中转页（P2-6）：起系统相册/相机拿图片 Uri，结果经 PhotoOcrBridge
+             交回 IME（IME 是 Service 不能 startActivityForResult）。 -->
+        <activity
+            android:name=".ui.photo.PhotoOcrPickerActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".ui.main.LogActivity"

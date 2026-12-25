@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.core.CompositionProto
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.data.ocr.PhotoOcrBridge
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
@@ -34,6 +35,7 @@ import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
 import com.osfans.trime.ime.keyboard.KeyboardWindow
+import com.osfans.trime.ime.photo.PhotoOcrWindow
 import com.osfans.trime.ime.popup.PopupDelegate
 import com.osfans.trime.ime.symbol.LiquidWindow
 import com.osfans.trime.ime.window.BoardWindowManager
@@ -348,7 +350,11 @@ class InputView(
     ) {
         updateEnterKeyLabel(info)
         broadcaster.onStartInput(info)
-        if (!restarting) {
+        // 拍照识字：选图/拍照回来后键盘重新弹出 → 直接落到识字窗识别。
+        val pendingPhoto = PhotoOcrBridge.consume()
+        if (pendingPhoto != null) {
+            windowManager.attachWindow(PhotoOcrWindow(di, pendingPhoto))
+        } else if (!restarting) {
             windowManager.attachWindow(KeyboardWindow)
         }
     }

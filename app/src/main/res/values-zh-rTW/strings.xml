@@ -281,6 +281,20 @@
     <string name="handwriting_auto_commit_1_5s">停筆 1.5 秒後</string>
     <string name="handwriting_auto_commit_2_5s">停筆 2.5 秒後</string>
 
+    <!-- 拍照识字（P2-6，2026-12-26） -->
+    <string name="photo_ocr_title">拍照識字</string>
+    <string name="photo_ocr_camera">拍照</string>
+    <string name="photo_ocr_gallery">選圖</string>
+    <string name="photo_ocr_commit_all">全部上屏</string>
+    <string name="photo_ocr_hint_pick">拍張照或選張圖片識別文字</string>
+    <string name="photo_ocr_recognizing">識別中…</string>
+    <string name="photo_ocr_no_text">未識別到文字</string>
+    <string name="photo_ocr_found_lines">識別到 %1$d 行，點一行上屏</string>
+    <string name="photo_ocr_engine_unavailable">本機識別引擎不可用</string>
+    <string name="photo_ocr_read_failed">圖片讀取失敗</string>
+    <string name="photo_ocr_pick_failed">沒有可用的圖片選擇器</string>
+    <string name="photo_ocr_no_camera">沒有可用的相機應用</string>
+
     <string name="block_this_candidate">屏蔽該詞</string>
     <string name="candidate_blocked">已屏蔽「%1$s」· 可在 設定 → 已屏蔽候選 恢復</string>
     <string name="candidate_block_failed">屏蔽失敗：%1$s</string>

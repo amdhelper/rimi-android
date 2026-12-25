@@ -26,6 +26,7 @@ import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
 import com.osfans.trime.ime.handwriting.HandwritingWindow
 import com.osfans.trime.ime.keyboard.KeyboardWindow
+import com.osfans.trime.ime.photo.PhotoOcrWindow
 import com.osfans.trime.ime.window.BoardWindow
 import com.osfans.trime.ime.window.BoardWindowManager
 import com.osfans.trime.ui.main.settings.ThemePickerDialog
@@ -68,6 +69,12 @@ class SwitchOptionWindow(di: DI) :
                 context.getString(R.string.handwriting_input),
                 R.drawable.ic_baseline_edit_24,
                 SwitchOptionEntry.Static.Type.Handwriting,
+            ),
+            // 拍照识字（P2-6，2026-12-26）：手写右侧。
+            SwitchOptionEntry.Static(
+                context.getString(R.string.photo_ocr_title),
+                R.drawable.ic_baseline_photo_camera_24,
+                SwitchOptionEntry.Static.Type.PhotoOcr,
             ),
             SwitchOptionEntry.Static(
                 context.getString(R.string.theme),
@@ -152,6 +159,9 @@ class SwitchOptionWindow(di: DI) :
 
                         SwitchOptionEntry.Static.Type.Handwriting ->
                             windowManager.attachWindow(HandwritingWindow(di))
+
+                        SwitchOptionEntry.Static.Type.PhotoOcr ->
+                            windowManager.attachWindow(PhotoOcrWindow(di))
 
                         SwitchOptionEntry.Static.Type.SchemaList -> showDialog { r ->
                             EnabledSchemaPickerDialog.build(r, service.lifecycleScope, context) {

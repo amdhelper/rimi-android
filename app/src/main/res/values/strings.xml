@@ -349,6 +349,20 @@
     <string name="handwriting_auto_commit_1_5s">After 1.5 seconds</string>
     <string name="handwriting_auto_commit_2_5s">After 2.5 seconds</string>
 
+    <!-- 拍照识字（P2-6，2026-12-26） -->
+    <string name="photo_ocr_title">Photo OCR</string>
+    <string name="photo_ocr_camera">Camera</string>
+    <string name="photo_ocr_gallery">Gallery</string>
+    <string name="photo_ocr_commit_all">Type all</string>
+    <string name="photo_ocr_hint_pick">Take a photo or pick an image to read text</string>
+    <string name="photo_ocr_recognizing">Recognizing…</string>
+    <string name="photo_ocr_no_text">No text found</string>
+    <string name="photo_ocr_found_lines">Found %1$d lines — tap one to type it</string>
+    <string name="photo_ocr_engine_unavailable">OCR engine is not available on this device</string>
+    <string name="photo_ocr_read_failed">Failed to read the image</string>
+    <string name="photo_ocr_pick_failed">No image picker available</string>
+    <string name="photo_ocr_no_camera">No camera app available</string>
+
     <string name="block_this_candidate">Block this word</string>
     <string name="candidate_blocked">Blocked “%1$s” · restore in Settings → Blocked candidates</string>
     <string name="candidate_block_failed">Failed to block: %1$s</string>

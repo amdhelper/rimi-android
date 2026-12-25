@@ -20,12 +20,17 @@ sealed class SwitchOptionEntry(
             UpdateConfig,
             Keyboard,
             ThemeList,
+
             // 26键全键盘 / 9键九宫格：底排键易误触（2026-11-04 爸爸令），
             // 一键切方案只放在左上角三点菜单里。
             KeyboardQwerty,
             KeyboardT9,
+
             // 手写输入：离线雨燕引擎（Paddle-Lite + PP-OCRv5），入口在 26键/9键 右侧（2026-11-15 爸爸令）。
             Handwriting,
+
+            // 拍照识字：选图/拍照 → 离线版面分析 + PP-OCRv5 单行识别（P2-6，2026-12-26）。
+            PhotoOcr,
         }
     }
 
