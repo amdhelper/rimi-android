@@ -363,6 +363,31 @@
     <string name="photo_ocr_pick_failed">No image picker available</string>
     <string name="photo_ocr_no_camera">No camera app available</string>
 
+    <!-- 实时字幕（P2-6，2026-12-26） -->
+    <string name="rimi_live_captions">Live captions</string>
+    <string name="rimi_live_captions_summary">Offline big-text captions; vibrates when your name is mentioned</string>
+    <string name="captions_title">Live captions</string>
+    <string name="captions_back">Back</string>
+    <string name="captions_names">Names</string>
+    <string name="captions_start">Start captions</string>
+    <string name="captions_stop">Stop captions</string>
+    <string name="captions_clear">Clear</string>
+    <string name="captions_hint">Tap “Start captions” and put the phone near the speaker</string>
+    <string name="captions_status_idle">Idle</string>
+    <string name="captions_status_starting">Starting…</string>
+    <string name="captions_status_listening">Listening…</string>
+    <string name="captions_status_recognizing">Recognizing…</string>
+    <string name="captions_status_stopped">Stopped</string>
+    <string name="captions_status_error">Recognition error, please try again</string>
+    <string name="captions_model_missing">Offline speech model not installed</string>
+    <string name="captions_model_missing_detail">Live captions need the offline SenseVoice model (about 239 MB, one-time download, fully offline)</string>
+    <string name="captions_go_download">Download model</string>
+    <string name="captions_permission_denied">Microphone permission is required for captions</string>
+    <string name="captions_names_title">Name alert list</string>
+    <string name="captions_names_hint">Separate with commas, e.g. Dad, Mom</string>
+    <string name="captions_names_save">Save</string>
+    <string name="captions_names_saved">Names saved</string>
+
     <string name="block_this_candidate">Block this word</string>
     <string name="candidate_blocked">Blocked “%1$s” · restore in Settings → Blocked candidates</string>
     <string name="candidate_block_failed">Failed to block: %1$s</string>

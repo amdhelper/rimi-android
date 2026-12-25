@@ -295,6 +295,31 @@
     <string name="photo_ocr_pick_failed">沒有可用的圖片選擇器</string>
     <string name="photo_ocr_no_camera">沒有可用的相機應用</string>
 
+    <!-- 实时字幕（P2-6，2026-12-26） -->
+    <string name="rimi_live_captions">即時字幕</string>
+    <string name="rimi_live_captions_summary">離線大字幕：把周圍說話顯示成大字，叫到名字會振動</string>
+    <string name="captions_title">即時字幕</string>
+    <string name="captions_back">返回</string>
+    <string name="captions_names">名單</string>
+    <string name="captions_start">開始字幕</string>
+    <string name="captions_stop">停止字幕</string>
+    <string name="captions_clear">清屏</string>
+    <string name="captions_hint">點「開始字幕」，把手機放在說話人身邊</string>
+    <string name="captions_status_idle">未開始</string>
+    <string name="captions_status_starting">啟動中…</string>
+    <string name="captions_status_listening">正在聆聽…</string>
+    <string name="captions_status_recognizing">識別中…</string>
+    <string name="captions_status_stopped">已停止</string>
+    <string name="captions_status_error">識別出錯，請重試</string>
+    <string name="captions_model_missing">離線語音模型未安裝</string>
+    <string name="captions_model_missing_detail">即時字幕需要離線 SenseVoice 模型（約 239MB，一次下載，完全離線識別）</string>
+    <string name="captions_go_download">去下載模型</string>
+    <string name="captions_permission_denied">需要錄音權限才能開啟字幕</string>
+    <string name="captions_names_title">叫人名名單</string>
+    <string name="captions_names_hint">用逗號分隔，如：爸爸，媽媽</string>
+    <string name="captions_names_save">儲存</string>
+    <string name="captions_names_saved">名單已儲存</string>
+
     <string name="block_this_candidate">屏蔽該詞</string>
     <string name="candidate_blocked">已屏蔽「%1$s」· 可在 設定 → 已屏蔽候選 恢復</string>
     <string name="candidate_block_failed">屏蔽失敗：%1$s</string>

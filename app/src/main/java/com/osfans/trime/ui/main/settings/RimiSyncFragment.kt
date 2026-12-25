@@ -6,6 +6,7 @@
 package com.osfans.trime.ui.main.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.text.InputType
@@ -26,6 +27,7 @@ import com.osfans.trime.data.rimi.RimiCloud
 import com.osfans.trime.data.rimi.RimiDictSync
 import com.osfans.trime.data.rimi.RimiLoginRequest
 import com.osfans.trime.data.rimi.RimiOfflineAsr
+import com.osfans.trime.ui.caption.LiveCaptionsActivity
 import com.osfans.trime.ui.common.PaddingPreferenceFragment
 import com.osfans.trime.ui.common.withLoadingDialog
 import com.osfans.trime.util.addCategory
@@ -256,6 +258,18 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
                             setTitle(R.string.rimi_offline_model_delete)
                             setOnPreferenceClickListener {
                                 confirmDeleteOfflineModel()
+                                true
+                            }
+                        },
+                    )
+                    // P2-6 实时字幕：离线 VAD + SenseVoice 大字幕 + 叫人名振动
+                    addPreference(
+                        Preference(ctx).apply {
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_live_captions)
+                            setSummary(R.string.rimi_live_captions_summary)
+                            setOnPreferenceClickListener {
+                                startActivity(Intent(ctx, LiveCaptionsActivity::class.java))
                                 true
                             }
                         },

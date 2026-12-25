@@ -129,6 +129,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- 实时字幕（P2-6）：离线 VAD + SenseVoice，大字号深色高对比 -->
+        <activity
+            android:name=".ui.caption.LiveCaptionsActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <activity
             android:name=".ui.main.LogActivity"
             android:directBootAware="true"
