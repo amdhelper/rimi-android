@@ -16,6 +16,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.KeyEvent
 import com.mikepenz.iconics.IconicsDrawable
 import com.mikepenz.iconics.utils.sizeDp
+import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.popup.PopupAction
@@ -41,7 +42,21 @@ class KeyView(
     private val popup: PopupDelegate
         get() = keyboardView.popup
 
-    private val deletedTextBuffer = ArrayDeque<String>()
+    // 删除键横滑逐字删 / 右滑恢复状态（P2-7）：按 code point 删、支持一步多字。
+    private val slideDelete = SlideDeleteSession()
+
+    private val slideDeleteTarget = object : SlideDeleteTarget {
+        override fun textBeforeCursor(maxChars: Int): String =
+            service.currentInputConnection?.getTextBeforeCursor(maxChars, 0)?.toString().orEmpty()
+
+        override fun deleteBeforeCursor(charCount: Int) {
+            service.currentInputConnection?.deleteSurroundingText(charCount, 0)
+        }
+
+        override fun insertAtCursor(text: String) {
+            service.currentInputConnection?.commitText(text, 1)
+        }
+    }
 
     private var keyPressed = false
     override fun isPressed(): Boolean = keyPressed
@@ -145,22 +160,16 @@ class KeyView(
                     delta > 0 -> keyboardActionListener.onAction(theme.resolveAction("Right"))
                     delta < 0 -> keyboardActionListener.onAction(theme.resolveAction("Left"))
                 }
-            } else if (isSlideDelete) {
-                val ic = service.currentInputConnection
-                when {
-                    delta < 0 -> {
-                        val beforeText = ic.getTextBeforeCursor(1, 0) ?: ""
-                        if (beforeText.isNotEmpty()) {
-                            deletedTextBuffer.addFirst(beforeText.toString())
-                            ic.deleteSurroundingText(1, 0)
-                        }
+            } else if (isSlideDelete && delta != 0) {
+                val composing = RimeDaemon.getFirstSessionOrNull()?.run { statusCached.isComposing } == true
+                if (composing) {
+                    // RIME 组合中 preedit 归引擎管：逐字退格走标准 BackSpace 路径，恢复栈清空。
+                    slideDelete.clear()
+                    repeat(kotlin.math.abs(delta)) {
+                        keyboardActionListener.onAction(theme.resolveAction("BackSpace"))
                     }
-
-                    delta > 0 -> {
-                        if (deletedTextBuffer.isNotEmpty()) {
-                            ic.commitText(deletedTextBuffer.removeFirst(), 1)
-                        }
-                    }
+                } else {
+                    slideDelete.step(delta, slideDeleteTarget)
                 }
             }
         }
@@ -185,7 +194,7 @@ class KeyView(
         }
 
         onCancel = {
-            deletedTextBuffer.clear()
+            slideDelete.clear()
             setPressedState(false)
             dismissPopupPreview()
         }

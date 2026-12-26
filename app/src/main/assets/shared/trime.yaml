@@ -881,9 +881,11 @@ preset_keys:
   Return1: {label: Enter, send: Return }
   Return2: {label: 回车, send: Return }
   Hide: {label: 隱藏, send: BACK}
-  BackSpace: {label: 退格, repeatable: true, send: BackSpace}
-  space: {repeatable: false, functional: false, send: space}
-  space1: {label: 空格, repeatable: false, functional: false, send: space}
+  # P2-7 键盘可调性：退格按住横滑逐字删（左滑）/ 右滑恢复（同一手势内）。
+  BackSpace: {label: 退格, repeatable: true, slide_delete: true, send: BackSpace}
+  # P2-7：空格按住横滑移光标（注意：长按不动仍是爸爸令的语音输入，横滑需在长按判定前起步）。
+  space: {repeatable: false, functional: false, slide_cursor: true, send: space}
+  space1: {label: 空格, repeatable: false, functional: false, slide_cursor: true, send: space}
   Escape: {label: Esc, send: Escape}
   Home: {label: 行首, send: Home}
   Insert: {label: 插入, send: Insert}
