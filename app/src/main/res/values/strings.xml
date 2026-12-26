@@ -458,4 +458,18 @@
     <string name="captions_overlay_close">Close floating captions</string>
     <string name="captions_overlay_notif_text">Recording and transcribing (tap Stop to turn off)</string>
     <string name="captions_overlay_channel">Live captions</string>
+    <!-- 剪贴板深功能（0.1.35）：验证码提示 / 短信验证码自动复制 / 剪贴板搜索 -->
+    <string name="clipboard_otp_suggestion_title">Verification code suggestion</string>
+    <string name="clipboard_otp_suggestion_summary">Show “Code 123456” on the candidate bar when the clipboard holds a verification code</string>
+    <string name="clipboard_otp_chip">Code %1$s</string>
+    <string name="clipboard_sms_otp">Auto-copy SMS verification codes</string>
+    <string name="clipboard_sms_otp_summary">Copy only the digits of an incoming SMS verification code to the clipboard (needs SMS permission)</string>
+    <string name="clipboard_sms_otp_denied">SMS permission not granted</string>
+    <string name="clipboard_search_title">Search clipboard</string>
+    <string name="clipboard_search_settings_summary">Search history by text or pinyin initials</string>
+    <string name="clipboard_search_hint">Pinyin or initials, e.g. weixin / wx</string>
+    <string name="clipboard_search_cancel">Cancel</string>
+    <string name="clipboard_search_empty">No matching clipboard entries</string>
+    <string name="clipboard_search_no_history">Clipboard history is empty</string>
+    <string name="clipboard_search_count">%1$d matches</string>
 </resources>

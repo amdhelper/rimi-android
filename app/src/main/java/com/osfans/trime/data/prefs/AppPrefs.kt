@@ -424,6 +424,8 @@ class AppPrefs(
             const val CLIPBOARD_SUGGESTION = "clipboard_suggestion"
             const val CLIPBOARD_SUGGESTION_TIMEOUT = "clipboard_suggestion_timeout"
             const val CLIPBOARD_RETURN_AFTER_PASTE = "clipboard_return_after_paste"
+            const val CLIPBOARD_OTP_SUGGESTION = "clipboard_otp_suggestion"
+            const val CLIPBOARD_SMS_OTP = "clipboard_sms_otp"
         }
         val clipboardListening = switch(R.string.clipboard_listening, CLIPBOARD_LISTENING, true)
         val clipboardLimit = int(
@@ -461,6 +463,18 @@ class AppPrefs(
             CLIPBOARD_RETURN_AFTER_PASTE,
             true,
         ) { clipboardListening.getValue() }
+        val clipboardOtpSuggestion = switch(
+            R.string.clipboard_otp_suggestion_title,
+            CLIPBOARD_OTP_SUGGESTION,
+            true,
+            R.string.clipboard_otp_suggestion_summary,
+        ) { clipboardListening.getValue() && clipboardSuggestion.getValue() }
+        val clipboardSmsOtp = switch(
+            R.string.clipboard_sms_otp,
+            CLIPBOARD_SMS_OTP,
+            false,
+            R.string.clipboard_sms_otp_summary,
+        )
     }
 
     class Advanced(

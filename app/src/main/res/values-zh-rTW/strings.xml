@@ -390,4 +390,17 @@
     <string name="captions_overlay_close">關閉懸浮字幕</string>
     <string name="captions_overlay_notif_text">正在錄音轉字幕（可點「停止」關閉）</string>
     <string name="captions_overlay_channel">即時字幕</string>
+    <string name="clipboard_otp_suggestion_title">驗證碼候選提示</string>
+    <string name="clipboard_otp_suggestion_summary">剪貼簿是驗證碼時，候選欄顯示「驗證碼 123456」，點一下只填入數字</string>
+    <string name="clipboard_otp_chip">驗證碼 %1$s</string>
+    <string name="clipboard_sms_otp">簡訊驗證碼自動複製</string>
+    <string name="clipboard_sms_otp_summary">收到簡訊驗證碼時只把數字複製到剪貼簿（需要簡訊權限）</string>
+    <string name="clipboard_sms_otp_denied">未授予簡訊權限</string>
+    <string name="clipboard_search_title">搜尋剪貼簿</string>
+    <string name="clipboard_search_settings_summary">按文字或拼音首字母搜尋歷史記錄</string>
+    <string name="clipboard_search_hint">打拼音全拼或首字母，如 weixin / wx</string>
+    <string name="clipboard_search_cancel">取消</string>
+    <string name="clipboard_search_empty">沒有符合的剪貼簿記錄</string>
+    <string name="clipboard_search_no_history">剪貼簿歷史為空</string>
+    <string name="clipboard_search_count">共 %1$d 條</string>
 </resources>

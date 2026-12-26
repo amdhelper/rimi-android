@@ -16,6 +16,7 @@ import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.centerVertically
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.endOfParent
+import splitties.views.dsl.constraintlayout.endToStartOf
 import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.core.Ui
@@ -29,6 +30,9 @@ class ClipboardTitleUi(override val ctx: Context, private val scope: ThemeScope)
 
     val deleteAllButton = ToolButton(ctx, R.drawable.ic_baseline_delete_sweep_24, scope)
 
+    /** 剪贴板搜索（文字 / 拼音）入口。 */
+    val searchButton = ToolButton(ctx, R.drawable.ic_baseline_search_24, scope)
+
     private val size = theme.style.scaledCandidateBarHeight
 
     override val root = constraintLayout {
@@ -37,6 +41,13 @@ class ClipboardTitleUi(override val ctx: Context, private val scope: ThemeScope)
             lParams(wrapContent, dp(size)) {
                 startOfParent()
                 centerVertically()
+            },
+        )
+        add(
+            searchButton,
+            lParams(dp(size), dp(size)) {
+                centerVertically()
+                endToStartOf(deleteAllButton)
             },
         )
         add(

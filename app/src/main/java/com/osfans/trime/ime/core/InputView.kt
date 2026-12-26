@@ -31,6 +31,7 @@ import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.broadcast.InputBroadcaster
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
 import com.osfans.trime.ime.candidates.popup.PopupCandidatesMode
+import com.osfans.trime.ime.clipboard.ClipboardSearchBridge
 import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
@@ -350,6 +351,13 @@ class InputView(
     ) {
         updateEnterKeyLabel(info)
         broadcaster.onStartInput(info)
+        // 剪贴板搜索选中的文本：回到应用键盘重弹时直接上屏（一次性通道）。
+        val pendingPaste = ClipboardSearchBridge.consume()
+        if (pendingPaste != null) {
+            service.commitText(pendingPaste)
+            if (!restarting) windowManager.attachWindow(KeyboardWindow)
+            return
+        }
         // 拍照识字：选图/拍照回来后键盘重新弹出 → 直接落到识字窗识别。
         val pendingPhoto = PhotoOcrBridge.consume()
         if (pendingPhoto != null) {

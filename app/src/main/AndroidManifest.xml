@@ -21,6 +21,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- 剪贴板深功能：短信验证码自动复制（只本地提取验证码数字，需用户开关开启） -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
 
     <queries>
         <intent>
@@ -138,6 +140,24 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:name=".ui.caption.LiveCaptionsActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- 剪贴板搜索（剪贴板深功能）：文字 + 拼音全拼/首字母，深色大字号 -->
+        <activity
+            android:name=".ui.clipboard.ClipboardSearchActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <!-- 短信验证码自动复制：SMS_RECEIVED → 只把验证码数字写进剪贴板（本地，不上报） -->
+        <receiver
+            android:name=".receiver.SmsOtpReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
 
         <!-- 悬浮字幕前台服务（P2-6）：任意界面顶层字幕条（microphone 前台服务类型） -->
         <service

@@ -457,4 +457,18 @@
     <string name="captions_overlay_close">关闭悬浮字幕</string>
     <string name="captions_overlay_notif_text">正在录音转字幕（可点「停止」关闭）</string>
     <string name="captions_overlay_channel">实时字幕</string>
+    <!-- 剪贴板深功能（0.1.35）：验证码提示 / 短信验证码自动复制 / 剪贴板搜索 -->
+    <string name="clipboard_otp_suggestion_title">验证码候选提示</string>
+    <string name="clipboard_otp_suggestion_summary">剪贴板里是验证码时，候选栏显示「验证码 123456」，点一下只填入数字</string>
+    <string name="clipboard_otp_chip">验证码 %1$s</string>
+    <string name="clipboard_sms_otp">短信验证码自动复制</string>
+    <string name="clipboard_sms_otp_summary">收到短信验证码时只把数字复制到剪贴板（需要短信权限，不上报）</string>
+    <string name="clipboard_sms_otp_denied">未授予短信权限</string>
+    <string name="clipboard_search_title">搜索剪贴板</string>
+    <string name="clipboard_search_settings_summary">按文字或拼音首字母搜索历史记录</string>
+    <string name="clipboard_search_hint">打拼音全拼或首字母，如 weixin / wx</string>
+    <string name="clipboard_search_cancel">取消</string>
+    <string name="clipboard_search_empty">没有匹配的剪贴板记录</string>
+    <string name="clipboard_search_no_history">剪贴板历史为空</string>
+    <string name="clipboard_search_count">共 %1$d 条</string>
 </resources>

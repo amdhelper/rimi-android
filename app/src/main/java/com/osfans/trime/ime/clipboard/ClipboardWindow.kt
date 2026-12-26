@@ -25,6 +25,7 @@ import com.osfans.trime.ime.keyboard.KeyboardWindow
 import com.osfans.trime.ime.segments.SegmentsWindow
 import com.osfans.trime.ime.window.BoardWindow
 import com.osfans.trime.ime.window.BoardWindowManager
+import com.osfans.trime.ui.clipboard.ClipboardSearchActivity
 import com.osfans.trime.ui.main.ClipEditActivity
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.Job
@@ -171,14 +172,22 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
             deleteAllButton.setOnClickListener {
                 val currentItem = viewPager.currentItem
                 when (currentItem) {
+                    // 🔥 只删未固定的：原来把 haveUnpinned() 当 skipUnpinned 传——全是固定项时
+                    // haveUnpinned=false → deleteAll() 会连固定项一起删掉（0.1.35 修复）。
                     0 -> promptDeleteAll {
-                        ClipboardHelper.deleteAll(ClipboardHelper.haveUnpinned())
+                        ClipboardHelper.deleteAll(skipUnpinned = true)
                     }
 
                     else -> promptDeleteAll {
-                        CollectionHelper.deleteAll(CollectionHelper.haveUnpinned())
+                        CollectionHelper.deleteAll(skipPinned = true)
                     }
                 }
+            }
+            searchButton.setOnClickListener {
+                val intent = Intent(context, ClipboardSearchActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                service.startActivity(intent)
             }
         }
     }
@@ -249,6 +258,7 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
     override fun refreshColors() {
         if (!wasAttached) return
         clipboardLayout.titleUi.deleteAllButton.refreshColors()
+        clipboardLayout.titleUi.searchButton.refreshColors()
         clipboardLayout.titleUi.tabLayout.reconfigureTabs { tabUi, position ->
             configureTab(tabUi, position)
         }

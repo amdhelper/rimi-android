@@ -38,6 +38,7 @@ import com.osfans.trime.ime.bar.ui.TabUi
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
 import com.osfans.trime.ime.candidates.unrolled.window.FlexboxUnrolledCandidateWindow
+import com.osfans.trime.ime.clipboard.ClipboardOtp
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.KeyBehavior
@@ -92,19 +93,32 @@ class InputBarDelegate(override val di: DI) :
 
     private val clipboardSuggestionTimeout by prefs.clipboard.clipboardSuggestionTimeout
 
+    private val clipboardOtpSuggestion by prefs.clipboard.clipboardOtpSuggestion
+
     private var clipboardTimeoutJob: Job? = null
 
     private var isClipboardFresh: Boolean = false
     private var isInlineSuggestionPresent: Boolean = false
+
+    /** 当前候选栏剪贴板提示里识别出的验证码数字：点击时只填入数字，不填整条短信。 */
+    private var clipboardOtpCode: String? = null
 
     @Keep
     private val onClipboardUpdateListener = ClipboardHelper.OnClipboardUpdateListener {
         if (!clipboardSuggestion) return@OnClipboardUpdateListener
         service.lifecycleScope.launch {
             if (it.text.isNullOrEmpty()) {
+                clipboardOtpCode = null
                 isClipboardFresh = false
             } else {
-                alwaysUi.clipboardUi.text.text = it.text.take(42)
+                val otp = if (clipboardOtpSuggestion) ClipboardOtp.extract(it.text) else null
+                clipboardOtpCode = otp
+                alwaysUi.clipboardUi.text.text =
+                    if (otp != null) {
+                        context.getString(R.string.clipboard_otp_chip, otp)
+                    } else {
+                        it.text.take(42)
+                    }
                 isClipboardFresh = true
                 launchClipboardTimeoutJob()
             }
@@ -168,7 +182,8 @@ class InputBarDelegate(override val di: DI) :
             }
             clipboardUi.suggestionView.apply {
                 setOnClickListener {
-                    val content = ClipboardHelper.lastBean?.text
+                    // 验证码：只填数字（整条短信不上屏）
+                    val content = clipboardOtpCode ?: ClipboardHelper.lastBean?.text
                     content?.let { service.commitText(it) }
                     dismissClipboardSuggestion()
                 }
@@ -188,6 +203,7 @@ class InputBarDelegate(override val di: DI) :
     private fun dismissClipboardSuggestion() {
         clipboardTimeoutJob?.cancel()
         clipboardTimeoutJob = null
+        clipboardOtpCode = null
         isClipboardFresh = false
         evalAlwaysUiState()
     }

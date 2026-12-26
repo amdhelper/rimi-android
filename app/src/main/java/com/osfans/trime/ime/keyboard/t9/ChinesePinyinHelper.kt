@@ -60,6 +60,9 @@ object ChinesePinyinHelper {
         }
     }
 
+    /** 单个汉字的拼音（表未加载 / 非常用字返回 null）。供剪贴板拼音搜索等复用。 */
+    fun pinyinOf(ch: Char): String? = hanziPinyinMap[ch]
+
     /**
      * 获取词条的推导全拼（以单引号连接每个字的拼音，例如 "ni'hao"）。
      */

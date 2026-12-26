@@ -118,6 +118,9 @@ object ClipboardHelper :
 
     fun allBeans() = clbDao.allBeans()
 
+    /** 剪贴板搜索用：一次性取全量（含固定项，固定在前、时间倒序）。 */
+    suspend fun allBeansList() = clbDao.getAll()
+
     suspend fun pin(id: Int) = clbDao.updatePinned(id, true)
 
     suspend fun unpin(id: Int) = clbDao.updatePinned(id, false)
