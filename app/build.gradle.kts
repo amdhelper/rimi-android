@@ -73,6 +73,13 @@ android {
 
             resValue("string", "trime_app_name", "@string/app_name_debug")
         }
+        // P2-8：离线包——同 release 配置，额外经 src/offline/AndroidManifest.xml
+        // 移除 INTERNET / ACCESS_NETWORK_STATE 权限（高敏感环境）。构建：:app:assembleOffline
+        create("offline") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            resValue("string", "trime_app_name", "@string/app_name_offline")
+        }
         all {
             // remove META-INF/version-control-info.textproto
             @Suppress("UnstableApiUsage")

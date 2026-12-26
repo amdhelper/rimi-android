@@ -341,4 +341,20 @@
     <string name="recover_keyboard_enable_first">輸入法已被移出啟用列表，請在系統輸入法設定裡勾選「非全盲視障優化輸入法」</string>
     <string name="recover_keyboard_select_hint">輸入法已啟用但不是目前鍵盤，請在彈窗裡選擇它</string>
     <string name="recover_keyboard_ok">輸入法正常：已啟用且為目前鍵盤</string>
+    <string name="backup_title">備份與還原</string>
+    <string name="backup_export_title">匯出備份（JSON）</string>
+    <string name="backup_export_summary">只含設定與已屏蔽候選，不含帳號憑證</string>
+    <string name="backup_import_title">從備份還原</string>
+    <string name="backup_import_summary">選擇 rimi 備份 JSON 檔案；衝突設定會先請您確認</string>
+    <string name="backup_export_done">已匯出備份：%1$d 項設定，%2$d 條已屏蔽候選</string>
+    <string name="backup_export_failed">匯出失敗：%1$s</string>
+    <string name="backup_import_failed">無法讀取備份：%1$s</string>
+    <string name="backup_import_confirm_title">還原備份</string>
+    <string name="backup_import_confirm_message">備份來源：%1$s %2$s（%3$s）\n設定：%4$d 項（衝突 %5$d、新增 %6$d、相同 %7$d）\n已屏蔽候選：%8$d 條\n衝突 = 本機該項設定與備份不同。</string>
+    <string name="backup_import_conflict_sample">\n• %1$s：%2$s → %3$s</string>
+    <string name="backup_import_more_conflicts">\n……還有 %1$d 項</string>
+    <string name="backup_import_overwrite">覆蓋還原</string>
+    <string name="backup_import_add_only">只補缺</string>
+    <string name="backup_import_done">已還原 %1$d 項設定</string>
+    <string name="app_name_offline">非全盲視障優化輸入法（離線）</string>
 </resources>

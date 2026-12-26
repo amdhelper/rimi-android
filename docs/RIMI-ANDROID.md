@@ -35,3 +35,16 @@
 - [ ] release 签名（keystore 走 CI secret）
 - [ ] GitHub Actions 出 arm64 APK + 更新检查
 - [ ] 隐私说明 / 开源合规（GPL-3.0 衍生，附源码获取方式）
+
+## M6 — 备份与离线包（P2-8）
+
+- 设置 → 高级 → 「备份与恢复」：
+  - 导出 JSON：`format: "rimi-backup"` / `version: 1` / `platform` / `app_version` /
+    `exported_at`（epoch ms）/ `settings{booleans,ints,longs,floats,strings}` /
+    `blocked_candidates[]`。凭证类 key（token/secret/seed/password/...）与设备专属 key
+    一律过滤，不进备份。
+  - 导入先与本机比对（冲突 / 新增 / 相同），弹窗确认后可选「覆盖恢复」或「只补缺」，
+    已屏蔽候选取并集。实现：`data/backup/RimiBackup.kt` + `RimiBackupStore.kt`。
+- 离线包：`./gradlew :app:assembleOffline`（buildType `offline` 继承 release，
+  `app/src/offline/AndroidManifest.xml` 移除 INTERNET / ACCESS_NETWORK_STATE 权限，
+  应用名带「离线」；云端同步/在线语音不可用）。

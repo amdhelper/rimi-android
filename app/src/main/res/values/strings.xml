@@ -409,4 +409,20 @@
     <string name="recover_keyboard_enable_first">The keyboard was removed from the enabled list. Please tick it in the system input method settings.</string>
     <string name="recover_keyboard_select_hint">The keyboard is enabled but not active. Pick it in the input method picker.</string>
     <string name="recover_keyboard_ok">Keyboard is okay: enabled and active.</string>
+    <string name="backup_title">Backup &amp; Restore</string>
+    <string name="backup_export_title">Export backup (JSON)</string>
+    <string name="backup_export_summary">Settings and blocked candidates only — no account credentials</string>
+    <string name="backup_import_title">Restore from backup</string>
+    <string name="backup_import_summary">Pick a rimi backup JSON file; conflicting settings are confirmed first</string>
+    <string name="backup_export_done">Backup exported: %1$d settings, %2$d blocked candidates</string>
+    <string name="backup_export_failed">Export failed: %1$s</string>
+    <string name="backup_import_failed">Cannot read backup: %1$s</string>
+    <string name="backup_import_confirm_title">Restore backup</string>
+    <string name="backup_import_confirm_message">Backup: %1$s %2$s (%3$s)\nSettings: %4$d (conflicts %5$d, new %6$d, same %7$d)\nBlocked candidates: %8$d\nA conflict means this device differs from the backup.</string>
+    <string name="backup_import_conflict_sample">\n• %1$s: %2$s → %3$s</string>
+    <string name="backup_import_more_conflicts">\n… and %1$d more</string>
+    <string name="backup_import_overwrite">Overwrite</string>
+    <string name="backup_import_add_only">Fill missing only</string>
+    <string name="backup_import_done">Restored %1$d settings</string>
+    <string name="app_name_offline">Zoom (Offline)</string>
 </resources>

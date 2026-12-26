@@ -408,4 +408,20 @@
     <string name="recover_keyboard_enable_first">输入法已被移出启用列表，请在系统输入法设置里勾选「非全盲视障优化输入法」</string>
     <string name="recover_keyboard_select_hint">输入法已启用但不是当前键盘，请在弹窗里选择它</string>
     <string name="recover_keyboard_ok">输入法正常：已启用且为当前键盘</string>
+    <string name="backup_title">备份与恢复</string>
+    <string name="backup_export_title">导出备份（JSON）</string>
+    <string name="backup_export_summary">只含设置与已屏蔽候选，不含账号凭证</string>
+    <string name="backup_import_title">从备份恢复</string>
+    <string name="backup_import_summary">选择 rimi 备份 JSON 文件；冲突设置会先让您确认</string>
+    <string name="backup_export_done">已导出备份：%1$d 项设置，%2$d 条已屏蔽候选</string>
+    <string name="backup_export_failed">导出失败：%1$s</string>
+    <string name="backup_import_failed">无法读取备份：%1$s</string>
+    <string name="backup_import_confirm_title">恢复备份</string>
+    <string name="backup_import_confirm_message">备份来源：%1$s %2$s（%3$s）\n设置：%4$d 项（冲突 %5$d、新增 %6$d、相同 %7$d）\n已屏蔽候选：%8$d 条\n冲突 = 本机该项设置与备份不同。</string>
+    <string name="backup_import_conflict_sample">\n• %1$s：%2$s → %3$s</string>
+    <string name="backup_import_more_conflicts">\n……还有 %1$d 项</string>
+    <string name="backup_import_overwrite">覆盖恢复</string>
+    <string name="backup_import_add_only">只补缺</string>
+    <string name="backup_import_done">已恢复 %1$d 项设置</string>
+    <string name="app_name_offline">非全盲视障优化输入法（离线）</string>
 </resources>
