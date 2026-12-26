@@ -367,6 +367,16 @@
     <string name="rimi_speaker_model_download_failed">聲紋模型下載失敗：%1$s</string>
     <string name="rimi_speaker_model_delete">刪除聲紋模型</string>
     <string name="rimi_speaker_model_delete_confirm">刪除聲紋模型？即時字幕將不再區分說話人。</string>
+    <string name="rimi_caption_silero_vad">神經網路語音偵測（Silero VAD）</string>
+    <string name="rimi_caption_silero_vad_summary">即時字幕用 Silero 神經網路切句，吵雜環境更準（需先下載 Silero 模型；未裝自動退回能量 VAD）</string>
+    <string name="rimi_silero_vad_model">Silero VAD 模型（約 0.6MB）</string>
+    <string name="rimi_silero_vad_model_installed">已安裝 — 即時字幕使用神經網路語音偵測</string>
+    <string name="rimi_silero_vad_model_not_installed">未安裝 — 點擊下載（約 0.6MB）</string>
+    <string name="rimi_silero_vad_model_download_confirm">下載 Silero VAD 模型（約 0.6MB）？模型保存在 App 內，可隨時刪除；不安裝也不影響字幕（退回能量 VAD）。</string>
+    <string name="rimi_silero_vad_model_download_done">Silero VAD 模型已安裝</string>
+    <string name="rimi_silero_vad_model_download_failed">Silero VAD 模型下載失敗：%1$s</string>
+    <string name="rimi_silero_vad_model_delete">刪除 Silero VAD 模型</string>
+    <string name="rimi_silero_vad_model_delete_confirm">刪除 Silero VAD 模型？即時字幕將退回能量 VAD。</string>
     <string name="captions_diarize_on">聲紋：開</string>
     <string name="captions_diarize_off">聲紋：關</string>
     <string name="captions_diarize_need_model">聲紋分說話人需要先下載聲紋模型（約 27MB），正在開啟設定</string>

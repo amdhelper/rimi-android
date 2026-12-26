@@ -30,6 +30,9 @@ class LiveCaptionsWiringTest :
         val overlayModel = source("src/main/java/com/osfans/trime/data/caption/CaptionOverlayModel.kt").readText()
         val session = source("src/main/java/com/osfans/trime/data/caption/LiveCaptionSession.kt").readText()
         val speaker = source("src/main/java/com/osfans/trime/data/caption/RimiSpeaker.kt").readText()
+        val vad = source("src/main/java/com/osfans/trime/data/caption/RimiVad.kt").readText()
+        val sileroVad = source("src/main/java/com/osfans/trime/data/caption/SileroVadSegmenter.kt").readText()
+        val captionVad = source("src/main/java/com/osfans/trime/data/caption/CaptionVad.kt").readText()
         val clusterer = source("src/main/java/com/osfans/trime/data/caption/SpeakerClusterer.kt").readText()
         val zhCn = source("src/main/res/values-zh-rCN/strings.xml").readText()
         val zhTw = source("src/main/res/values-zh-rTW/strings.xml").readText()
@@ -140,6 +143,46 @@ class LiveCaptionsWiringTest :
             }
         }
 
+        Given("Silero 神经网络 VAD（P1-4 可选升级，2026-12-26）") {
+            Then("统一分段接口 + 能量 VAD 实现该接口（零回归）") {
+                captionVad shouldContain "interface CaptionVad"
+                captionVad shouldContain "fun feed("
+                captionVad shouldContain "fun flush(): ShortArray?"
+            }
+            Then("会话按开关+模型选择 VAD；Silero 创建/运行失败自动退回能量 VAD") {
+                session shouldContain "RimiVad.shouldUseSilero(CaptionPrefs.sileroVad, RimiVad.isInstalled())"
+                session shouldContain "RimiVad.createSegmenter()"
+                session shouldContain "caption silero vad create failed, fallback to energy"
+                session shouldContain "caption silero vad feed failed, fallback to energy"
+                session shouldContain "return VadSegmenter()"
+                session shouldContain "runCatching { vad?.release() }"
+            }
+            Then("Silero 模型：同镜像 + sha256 + 字节数校验 + sherpa-onnx Silero Vad") {
+                vad shouldContain "silero_vad.onnx"
+                vad shouldContain "https://430033.xyz/rimi/models/"
+                vad shouldContain "MODEL_SHA256"
+                vad shouldContain "MODEL_BYTES"
+                vad shouldContain "SileroVadModelConfig"
+                vad shouldContain "Vad("
+                vad shouldContain "ModelDownloader.fetch"
+                vad shouldContain "MIN_SILENCE_SECONDS = 0.55f"
+            }
+            Then("分段器纯逻辑可 JVM 测（后端抽象，帧缓冲/转换/收尾）") {
+                sileroVad shouldContain "interface SileroVadBackend"
+                sileroVad shouldContain "class SileroVadSegmenter("
+                sileroVad shouldContain "backend.acceptWaveform(toFloat(frame))"
+                sileroVad shouldContain "backend.flush()"
+            }
+            Then("设置页：Silero VAD 开关 + 模型下载/删除") {
+                fragment shouldContain "R.string.rimi_caption_silero_vad"
+                fragment shouldContain "CaptionPrefs.sileroVad = newValue as Boolean"
+                fragment shouldContain "R.string.rimi_silero_vad_model"
+                fragment shouldContain "RimiVad.download"
+                fragment shouldContain "RimiVad.delete()"
+                fragment shouldContain "RimiVad.isInstalled()"
+            }
+        }
+
         Given("悬浮字幕（P2-6，2026-12-26）") {
             Then("前台服务：microphone 前台类型 + 通知渠道 + 停止动作") {
                 overlayService shouldContain "class CaptionOverlayService : Service()"
@@ -200,18 +243,22 @@ class LiveCaptionsWiringTest :
                 zhCn shouldContain ">悬浮字幕<"
                 zhCn shouldContain ">悬浮<"
                 zhCn shouldContain ">实时字幕</string>"
+                zhCn shouldContain ">神经网络语音检测（Silero VAD）<"
+                zhCn shouldContain ">Silero VAD 模型（约 0.6MB）<"
             }
             Then("繁体中文齐全") {
                 zhTw shouldContain ">即時字幕<"
                 zhTw shouldContain ">開始字幕<"
                 zhTw shouldContain ">聲紋分說話人<"
                 zhTw shouldContain ">懸浮字幕<"
+                zhTw shouldContain ">神經網路語音偵測（Silero VAD）<"
             }
             Then("英文齐全") {
                 en shouldContain ">Live captions<"
                 en shouldContain ">Start captions<"
                 en shouldContain ">Speaker diarization<"
                 en shouldContain ">Floating captions<"
+                en shouldContain ">Neural speech detection (Silero VAD)<"
             }
         }
     })

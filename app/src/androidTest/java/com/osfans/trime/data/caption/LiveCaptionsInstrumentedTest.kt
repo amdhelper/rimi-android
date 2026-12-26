@@ -71,6 +71,57 @@ class LiveCaptionsInstrumentedTest {
     }
 
     /**
+     * Silero 神经网络 VAD 设备级验收（P1-4 可选升级，2026-12-26）：真实中文 WAV →
+     * RimiVad.createSegmenter()（sherpa-onnx Silero Vad）→ 切出非空语音段。
+     *
+     * 前置：adb 推送 silero_vad.onnx + rimi-test.wav 到外部私有目录；没推文件时跳过。
+     */
+    @Test
+    fun sileroVadSegmentsRealSpeech() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val ext = ctx.getExternalFilesDir(null) ?: return
+        val modelSrc = File(ext, RimiVad.MODEL_FILE)
+        val wav = File(ext, "rimi-test.wav")
+        assumeTrue("未推送 Silero VAD 模型/测试音频，跳过", modelSrc.isFile && wav.isFile)
+
+        if (!RimiVad.isInstalled()) {
+            val dir = RimiVad.dir().also { it.mkdirs() }
+            modelSrc.copyTo(File(dir, RimiVad.MODEL_FILE), overwrite = true)
+        }
+        assertTrue("Silero VAD 模型安装校验失败", RimiVad.isInstalled())
+
+        val parsed = WavPcm.parse(wav.readBytes())
+        val pcm =
+            ShortArray(parsed.samples.size) {
+                (parsed.samples[it] * 32768f).toInt().coerceIn(-32768, 32767).toShort()
+            }
+        val vad = RimiVad.createSegmenter()
+        val segs = ArrayList<ShortArray>()
+        val chunk = (parsed.sampleRate / 10).coerceAtLeast(1) // 100ms 分块，模拟 AudioRecord 回调
+        var pos = 0
+        try {
+            while (pos < pcm.size) {
+                val n = minOf(chunk, pcm.size - pos)
+                segs.addAll(vad.feed(pcm.copyOfRange(pos, pos + n), n))
+                pos += n
+            }
+            vad.flush()?.let { segs.add(it) }
+        } finally {
+            vad.release()
+        }
+        val total = segs.sumOf { it.size }
+        Log.i("LiveCaptionsAiTest", "silero pcm=${pcm.size} segs=${segs.size} lens=${segs.map { it.size }}")
+        assertTrue("Silero VAD 未切出任何语音段（pcm=${pcm.size}）", segs.isNotEmpty())
+        assertTrue("Silero VAD 语音段总长异常（$total / ${pcm.size}）", total >= parsed.sampleRate / 5)
+        // 离线模型也在时顺带验证：Silero 切出的段能直接喂 SenseVoice 出字
+        if (RimiOfflineAsr.isInstalled()) {
+            val text = RimiOfflineAsr.transcribe(PcmWav.encode(segs[0], parsed.sampleRate)).trim()
+            Log.i("LiveCaptionsAiTest", "silero text=$text")
+            assertTrue("Silero 段离线转写结果为空", text.isNotBlank())
+        }
+    }
+
+    /**
      * 声纹分说话人设备级验收（P2-6，2026-12-26）：真实中文 WAV → CAM++ 嵌入
      * （sherpa-onnx SpeakerEmbeddingExtractor）→ 同一段音频两次嵌入余弦≈1 → 聚类同一编号。
      *

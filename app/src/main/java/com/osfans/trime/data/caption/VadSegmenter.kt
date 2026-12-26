@@ -28,7 +28,7 @@ class VadSegmenter(
     private val minSpeechMs: Int = 200,
     private val maxSegmentMs: Int = 12000,
     private val preRollMs: Int = 300,
-) {
+) : CaptionVad {
     private val frameSamples = (sampleRate * frameMs / 1000).coerceAtLeast(1)
     private val silenceLimit = sampleRate * silenceMs / 1000
     private val minSpeechSamples = sampleRate * minSpeechMs / 1000
@@ -49,19 +49,19 @@ class VadSegmenter(
     private var speechRun = 0
 
     /** 最近一帧的 RMS 电平（dBFS，-120=静音），给 UI 电平/状态用。 */
-    var lastLevelDb: Float = -120f
+    override var lastLevelDb: Float = -120f
         private set
 
     /** 是否正在一段语音中。 */
-    val isSpeaking: Boolean get() = speaking
+    override val isSpeaking: Boolean get() = speaking
 
     /**
      * 喂入 PCM16 采样，返回本批新收好的语音段（可空）。
      * 不修改入参；返回的每段都是独立副本。
      */
-    fun feed(
+    override fun feed(
         samples: ShortArray,
-        count: Int = samples.size,
+        count: Int,
     ): List<ShortArray> {
         val out = ArrayList<ShortArray>(2)
         var i = 0
@@ -80,7 +80,7 @@ class VadSegmenter(
     }
 
     /** 停止时收尾：把正在说的一段收掉（去掉句尾静音），没有则返回 null。 */
-    fun flush(): ShortArray? {
+    override fun flush(): ShortArray? {
         if (!speaking) return null
         val out = ArrayList<ShortArray>(1)
         finishSegment(out, trimTrailing = silenceRun > 0)
@@ -88,7 +88,7 @@ class VadSegmenter(
     }
 
     /** 重置状态（复用实例时调用）。 */
-    fun reset() {
+    override fun reset() {
         frameFill = 0
         preRollFill = 0
         preRollNext = 0

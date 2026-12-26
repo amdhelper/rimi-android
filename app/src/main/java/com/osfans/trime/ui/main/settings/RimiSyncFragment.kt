@@ -27,6 +27,7 @@ import com.osfans.trime.R
 import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.data.caption.CaptionPrefs
 import com.osfans.trime.data.caption.RimiSpeaker
+import com.osfans.trime.data.caption.RimiVad
 import com.osfans.trime.data.rimi.RimiCloud
 import com.osfans.trime.data.rimi.RimiDictSync
 import com.osfans.trime.data.rimi.RimiLoginRequest
@@ -67,6 +68,10 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
     private lateinit var speakerModelPreference: Preference
     private lateinit var speakerModelDeletePreference: Preference
     private var speakerModelDownloading = false
+    private lateinit var sileroVadPreference: SwitchPreferenceCompat
+    private lateinit var sileroModelPreference: Preference
+    private lateinit var sileroModelDeletePreference: Preference
+    private var sileroModelDownloading = false
 
     /**
      * 手动创建的对话框挂在 Activity 窗口上，不会随 Fragment 销毁。
@@ -336,6 +341,43 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
                             }
                         },
                     )
+                    // P1-4 可选升级：Silero 神经网络 VAD（模型装好即自动启用，可关）
+                    addPreference(
+                        SwitchPreferenceCompat(ctx).apply {
+                            sileroVadPreference = this
+                            key = "rimi_caption_silero_vad"
+                            isPersistent = false
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_caption_silero_vad)
+                            setSummary(R.string.rimi_caption_silero_vad_summary)
+                            setOnPreferenceChangeListener { _, newValue ->
+                                CaptionPrefs.sileroVad = newValue as Boolean
+                                true
+                            }
+                        },
+                    )
+                    addPreference(
+                        Preference(ctx).apply {
+                            sileroModelPreference = this
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_silero_vad_model)
+                            setOnPreferenceClickListener {
+                                promptDownloadSileroModel()
+                                true
+                            }
+                        },
+                    )
+                    addPreference(
+                        Preference(ctx).apply {
+                            sileroModelDeletePreference = this
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_silero_vad_model_delete)
+                            setOnPreferenceClickListener {
+                                confirmDeleteSileroModel()
+                                true
+                            }
+                        },
+                    )
                 }
             }
     }
@@ -454,6 +496,20 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
         }
         speakerModelDeletePreference.isVisible = speakerInstalled && !speakerModelDownloading
         speakerModelDeletePreference.isEnabled = !speakerModelDownloading
+        val sileroInstalled = RimiVad.isInstalled()
+        sileroVadPreference.isChecked = CaptionPrefs.sileroVad
+        sileroVadPreference.isEnabled = sileroInstalled
+        sileroModelPreference.isEnabled = !sileroModelDownloading
+        if (!sileroModelDownloading) {
+            sileroModelPreference.summary =
+                if (sileroInstalled) {
+                    getString(R.string.rimi_silero_vad_model_installed)
+                } else {
+                    getString(R.string.rimi_silero_vad_model_not_installed)
+                }
+        }
+        sileroModelDeletePreference.isVisible = sileroInstalled && !sileroModelDownloading
+        sileroModelDeletePreference.isEnabled = !sileroModelDownloading
         statusPreference.summary =
             when {
                 !loggedIn -> getString(R.string.rimi_cloud_account_not_logged_in)
@@ -710,6 +766,73 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 runCatching { RimiSpeaker.delete() }
+                refreshUi()
+            }.create()
+            .showTracked()
+    }
+
+    // ---------------- Silero 神经网络 VAD（P1-4 可选升级，2026-12-26） ----------------
+
+    private fun promptDownloadSileroModel() {
+        val ctx = context ?: return
+        if (sileroModelDownloading) {
+            ctx.toast(R.string.rimi_offline_model_downloading_busy)
+            return
+        }
+        if (RimiVad.isInstalled()) {
+            ctx.toast(R.string.rimi_silero_vad_model_installed)
+            return
+        }
+        AlertDialog
+            .Builder(ctx)
+            .setTitle(R.string.rimi_silero_vad_model)
+            .setMessage(R.string.rimi_silero_vad_model_download_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> downloadSileroModel() }
+            .create()
+            .showTracked()
+    }
+
+    private fun downloadSileroModel() {
+        val ctx = context ?: return
+        if (sileroModelDownloading) return
+        sileroModelDownloading = true
+        sileroModelPreference.isEnabled = false
+        sileroModelPreference.summary = getString(R.string.rimi_offline_model_downloading, 0)
+        lifecycleScope.launch {
+            var error: String? = null
+            try {
+                RimiVad.download { done, total ->
+                    val pct = if (total > 0) ((done * 100) / total).toInt() else 0
+                    activity?.runOnUiThread {
+                        if (isAdded) {
+                            sileroModelPreference.summary =
+                                getString(R.string.rimi_offline_model_downloading, pct)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                error = e.message ?: e.toString()
+            }
+            sileroModelDownloading = false
+            if (error != null) {
+                ctx.toast(getString(R.string.rimi_silero_vad_model_download_failed, error))
+            } else {
+                ctx.toast(R.string.rimi_silero_vad_model_download_done)
+            }
+            refreshUi()
+        }
+    }
+
+    private fun confirmDeleteSileroModel() {
+        val ctx = context ?: return
+        AlertDialog
+            .Builder(ctx)
+            .setTitle(R.string.rimi_silero_vad_model_delete)
+            .setMessage(R.string.rimi_silero_vad_model_delete_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                runCatching { RimiVad.delete() }
                 refreshUi()
             }.create()
             .showTracked()

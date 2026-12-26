@@ -18,6 +18,7 @@ object CaptionPrefs {
     private const val KEY_NAMES = "names"
     private const val KEY_VIBRATE = "vibrate_on_name"
     private const val KEY_DIARIZE = "diarize"
+    private const val KEY_SILERO_VAD = "silero_vad"
 
     private val prefs by lazy { appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
@@ -40,5 +41,12 @@ object CaptionPrefs {
         get() = prefs.getBoolean(KEY_DIARIZE, true)
         set(value) {
             prefs.edit().putBoolean(KEY_DIARIZE, value).apply()
+        }
+
+    /** 实时字幕神经网络 VAD（Silero，P1-4 可选升级，默认开；模型没装自动用能量 VAD）。 */
+    var sileroVad: Boolean
+        get() = prefs.getBoolean(KEY_SILERO_VAD, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SILERO_VAD, value).apply()
         }
 }

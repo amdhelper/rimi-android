@@ -435,6 +435,16 @@
     <string name="rimi_speaker_model_download_failed">Speaker model download failed: %1$s</string>
     <string name="rimi_speaker_model_delete">Delete speaker model</string>
     <string name="rimi_speaker_model_delete_confirm">Delete the speaker model? Live captions will stop telling speakers apart.</string>
+    <string name="rimi_caption_silero_vad">Neural speech detection (Silero VAD)</string>
+    <string name="rimi_caption_silero_vad_summary">Live captions segment speech with the Silero neural VAD — more accurate in noisy places (needs the Silero model; falls back to energy VAD when missing)</string>
+    <string name="rimi_silero_vad_model">Silero VAD model (about 0.6 MB)</string>
+    <string name="rimi_silero_vad_model_installed">Installed — live captions use the neural speech detector</string>
+    <string name="rimi_silero_vad_model_not_installed">Not installed — tap to download (about 0.6 MB)</string>
+    <string name="rimi_silero_vad_model_download_confirm">Download the Silero VAD model (about 0.6 MB)? It is stored inside the app and can be deleted any time; captions still work without it (energy VAD fallback).</string>
+    <string name="rimi_silero_vad_model_download_done">Silero VAD model installed</string>
+    <string name="rimi_silero_vad_model_download_failed">Silero VAD model download failed: %1$s</string>
+    <string name="rimi_silero_vad_model_delete">Delete Silero VAD model</string>
+    <string name="rimi_silero_vad_model_delete_confirm">Delete the Silero VAD model? Live captions fall back to the energy VAD.</string>
     <string name="captions_diarize_on">Speaker: on</string>
     <string name="captions_diarize_off">Speaker: off</string>
     <string name="captions_diarize_need_model">Speaker diarization needs the speaker model (about 27 MB) — opening settings</string>

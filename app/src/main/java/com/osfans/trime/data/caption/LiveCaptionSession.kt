@@ -19,7 +19,8 @@ import kotlin.math.max
  * 实时字幕会话（P2-6，2026-12-26）：常驻录音 → VAD 分段 → 离线 SenseVoice 转写 → 大字幕。
  *
  * 线程模型：
- * - reader 线程：AudioRecord（16k 单声道 PCM16，VOICE_RECOGNITION）→ [VadSegmenter] →
+ * - reader 线程：AudioRecord（16k 单声道 PCM16，VOICE_RECOGNITION）→ [CaptionVad]（装了 Silero 模型
+ *   且开关开着用 [RimiVad] 神经网络 VAD，否则能量 [VadSegmenter]；创建/运行异常自动退回能量 VAD）→
  *   每收一段提交给 worker；
  * - worker 单线程：WAV 编码 → [RimiOfflineAsr.transcribe]（SenseVoice int8，离线）→
  *   人名匹配 → 回调主线程。
@@ -55,7 +56,7 @@ class LiveCaptionSession(
     private var running = false
     private var record: AudioRecord? = null
     private var reader: Thread? = null
-    private var vad: VadSegmenter? = null
+    private var vad: CaptionVad? = null
 
     val isRunning: Boolean get() = running
 
@@ -107,18 +108,28 @@ class LiveCaptionSession(
         record = ar
         running = true
         clusterer.reset()
-        val segmenter = VadSegmenter()
+        val segmenter = createVad()
         vad = segmenter
         postStatus(Status.LISTENING)
         reader =
             Thread(
                 {
                     val buf = ShortArray(SAMPLE_RATE / 50) // 20ms
+                    var seg: CaptionVad = segmenter
                     try {
                         while (running) {
                             val n = ar.read(buf, 0, buf.size)
                             if (n > 0) {
-                                segmenter.feed(buf, n).forEach { seg -> submit(seg) }
+                                try {
+                                    seg.feed(buf, n).forEach { s -> submit(s) }
+                                } catch (t: Throwable) {
+                                    if (seg is VadSegmenter) throw t
+                                    // 神经网络 VAD 运行期出错：当场退回能量 VAD，字幕不中断
+                                    Timber.w(t, "caption silero vad feed failed, fallback to energy")
+                                    runCatching { seg.release() }
+                                    seg = VadSegmenter()
+                                    vad = seg
+                                }
                             } else if (n < 0) {
                                 break
                             }
@@ -133,6 +144,20 @@ class LiveCaptionSession(
         return true
     }
 
+    /** 选 VAD：装了 Silero 模型且开关开着 → 神经网络 VAD；未装/创建失败 → 能量 VAD 兜底。 */
+    private fun createVad(): CaptionVad {
+        if (RimiVad.shouldUseSilero(CaptionPrefs.sileroVad, RimiVad.isInstalled())) {
+            try {
+                val s = RimiVad.createSegmenter()
+                Timber.i("caption vad: silero")
+                return s
+            } catch (t: Throwable) {
+                Timber.w(t, "caption silero vad create failed, fallback to energy")
+            }
+        }
+        return VadSegmenter()
+    }
+
     /** 停止监听：收尾当前语音段并等 worker 队列跑完（会话一次性，重启请新建实例）。 */
     fun stop() {
         if (!running) return
@@ -143,7 +168,8 @@ class LiveCaptionSession(
         runCatching { ar?.release() }
         record = null
         reader = null
-        val rest = vad?.flush()
+        val rest = runCatching { vad?.flush() }.getOrNull()
+        runCatching { vad?.release() }
         vad = null
         if (rest != null) submit(rest)
         runCatching { worker.shutdown() }
