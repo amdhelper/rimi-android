@@ -48,10 +48,10 @@ class RimiSyncDialogSafetyTest :
                 src shouldContain "trackedDialogs.toList().forEach { runCatching { it.dismiss() } }"
             }
 
-            Then("登录/退出/服务器/离线模型下载确认/删除确认五个对话框都必须走 showTracked()") {
+            Then("登录/退出/服务器/离线模型(下载+删除)/声纹模型(下载+删除)七个对话框都必须走 showTracked()") {
                 val callSites =
                     src.lineSequence().count { ".showTracked()" in it && "private fun" !in it }
-                callSites shouldBe 5
+                callSites shouldBe 7
             }
 
             Then("登录框不能被 onResume 自动弹框叠两层") {

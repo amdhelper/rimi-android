@@ -69,4 +69,46 @@ class LiveCaptionsInstrumentedTest {
         Log.i("LiveCaptionsAiTest", "caption text=$text")
         assertTrue("离线转写结果为空", text.isNotBlank())
     }
+
+    /**
+     * 声纹分说话人设备级验收（P2-6，2026-12-26）：真实中文 WAV → CAM++ 嵌入
+     * （sherpa-onnx SpeakerEmbeddingExtractor）→ 同一段音频两次嵌入余弦≈1 → 聚类同一编号。
+     *
+     * 前置：adb 推送 3dspeaker_campplus_zh_16k.onnx + rimi-test.wav 到外部私有目录；
+     * 没推文件时跳过（不阻断 CI）。模拟器 x86_64 可跑。
+     */
+    @Test
+    fun speakerEmbeddingIsStableAndClustersTogether() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val ext = ctx.getExternalFilesDir(null) ?: return
+        val modelSrc = File(ext, RimiSpeaker.MODEL_FILE)
+        val wav = File(ext, "rimi-test.wav")
+        assumeTrue("未推送声纹模型/测试音频，跳过", modelSrc.isFile && wav.isFile)
+
+        if (!RimiSpeaker.isInstalled()) {
+            val dir = RimiSpeaker.dir().also { it.mkdirs() }
+            modelSrc.copyTo(File(dir, RimiSpeaker.MODEL_FILE), overwrite = true)
+        }
+        assertTrue("声纹模型安装校验失败", RimiSpeaker.isInstalled())
+
+        val parsed = WavPcm.parse(wav.readBytes())
+        val pcm =
+            ShortArray(parsed.samples.size) {
+                (parsed.samples[it] * 32768f).toInt().coerceIn(-32768, 32767).toShort()
+            }
+        // 太长截前 8 秒（够算声纹，避免模拟器上单次嵌入过慢）
+        val clip = pcm.copyOfRange(0, minOf(pcm.size, parsed.sampleRate * 8))
+        val e1 = RimiSpeaker.embed(clip, parsed.sampleRate)
+        val e2 = RimiSpeaker.embed(clip, parsed.sampleRate)
+        Log.i("LiveCaptionsAiTest", "speaker emb dim=${e1.size} norm=${kotlin.math.sqrt(e1.sumOf { (it * it).toDouble() })}")
+        assertTrue("声纹嵌入为空", e1.isNotEmpty() && e1.size == e2.size)
+        val sim = SpeakerClusterer.cosine(e1, e2)
+        assertTrue("同一音频两次嵌入余弦应≈1（实际 $sim）", sim > 0.99f)
+
+        val clusterer = SpeakerClusterer()
+        val s1 = clusterer.assign(e1)
+        val s2 = clusterer.assign(e2)
+        assertTrue("同一说话人应归同一编号（$s1 vs $s2）", s1 == s2 && s1 >= 0)
+        assertTrue("说话人数应为 1", clusterer.speakerCount == 1)
+    }
 }

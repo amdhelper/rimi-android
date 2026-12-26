@@ -17,6 +17,7 @@ object CaptionPrefs {
     private const val PREFS = "rimi_live_captions"
     private const val KEY_NAMES = "names"
     private const val KEY_VIBRATE = "vibrate_on_name"
+    private const val KEY_DIARIZE = "diarize"
 
     private val prefs by lazy { appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
@@ -32,5 +33,12 @@ object CaptionPrefs {
         get() = prefs.getBoolean(KEY_VIBRATE, true)
         set(value) {
             prefs.edit().putBoolean(KEY_VIBRATE, value).apply()
+        }
+
+    /** 声纹分说话人（P2-6，默认开；需先装声纹模型，模型没装时自动不分）。 */
+    var diarize: Boolean
+        get() = prefs.getBoolean(KEY_DIARIZE, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_DIARIZE, value).apply()
         }
 }

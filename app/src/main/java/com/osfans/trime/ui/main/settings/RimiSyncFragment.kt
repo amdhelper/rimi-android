@@ -23,6 +23,8 @@ import com.hjq.permissions.Permission
 import com.hjq.permissions.XXPermissions
 import com.osfans.trime.R
 import com.osfans.trime.daemon.RimeDaemon
+import com.osfans.trime.data.caption.CaptionPrefs
+import com.osfans.trime.data.caption.RimiSpeaker
 import com.osfans.trime.data.rimi.RimiCloud
 import com.osfans.trime.data.rimi.RimiDictSync
 import com.osfans.trime.data.rimi.RimiLoginRequest
@@ -54,6 +56,10 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
     private lateinit var offlineModelPreference: Preference
     private lateinit var offlineModelDeletePreference: Preference
     private var offlineModelDownloading = false
+    private lateinit var speakerDiarizePreference: SwitchPreferenceCompat
+    private lateinit var speakerModelPreference: Preference
+    private lateinit var speakerModelDeletePreference: Preference
+    private var speakerModelDownloading = false
 
     /**
      * 手动创建的对话框挂在 Activity 窗口上，不会随 Fragment 销毁。
@@ -274,6 +280,43 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
                             }
                         },
                     )
+                    // P2-6 声纹分说话人（CAM++）：开关 + 模型下载/删除（2026-12-26）
+                    addPreference(
+                        SwitchPreferenceCompat(ctx).apply {
+                            speakerDiarizePreference = this
+                            key = "rimi_caption_diarize"
+                            isPersistent = false
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_caption_diarize)
+                            setSummary(R.string.rimi_caption_diarize_summary)
+                            setOnPreferenceChangeListener { _, newValue ->
+                                CaptionPrefs.diarize = newValue as Boolean
+                                true
+                            }
+                        },
+                    )
+                    addPreference(
+                        Preference(ctx).apply {
+                            speakerModelPreference = this
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_speaker_model)
+                            setOnPreferenceClickListener {
+                                promptDownloadSpeakerModel()
+                                true
+                            }
+                        },
+                    )
+                    addPreference(
+                        Preference(ctx).apply {
+                            speakerModelDeletePreference = this
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_speaker_model_delete)
+                            setOnPreferenceClickListener {
+                                confirmDeleteSpeakerModel()
+                                true
+                            }
+                        },
+                    )
                 }
             }
     }
@@ -331,6 +374,20 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
         }
         offlineModelDeletePreference.isVisible = offlineInstalled && !offlineModelDownloading
         offlineModelDeletePreference.isEnabled = !offlineModelDownloading
+        val speakerInstalled = RimiSpeaker.isInstalled()
+        speakerDiarizePreference.isChecked = CaptionPrefs.diarize
+        speakerDiarizePreference.isEnabled = speakerInstalled
+        speakerModelPreference.isEnabled = !speakerModelDownloading
+        if (!speakerModelDownloading) {
+            speakerModelPreference.summary =
+                if (speakerInstalled) {
+                    getString(R.string.rimi_speaker_model_installed)
+                } else {
+                    getString(R.string.rimi_speaker_model_not_installed)
+                }
+        }
+        speakerModelDeletePreference.isVisible = speakerInstalled && !speakerModelDownloading
+        speakerModelDeletePreference.isEnabled = !speakerModelDownloading
         statusPreference.summary =
             when {
                 !loggedIn -> getString(R.string.rimi_cloud_account_not_logged_in)
@@ -520,6 +577,73 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 runCatching { RimiOfflineAsr.delete() }
+                refreshUi()
+            }.create()
+            .showTracked()
+    }
+
+    // ---------------- 声纹模型（CAM++，2026-12-26 P2-6 声纹分说话人） ----------------
+
+    private fun promptDownloadSpeakerModel() {
+        val ctx = context ?: return
+        if (speakerModelDownloading) {
+            ctx.toast(R.string.rimi_offline_model_downloading_busy)
+            return
+        }
+        if (RimiSpeaker.isInstalled()) {
+            ctx.toast(R.string.rimi_speaker_model_installed)
+            return
+        }
+        AlertDialog
+            .Builder(ctx)
+            .setTitle(R.string.rimi_speaker_model)
+            .setMessage(R.string.rimi_speaker_model_download_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> downloadSpeakerModel() }
+            .create()
+            .showTracked()
+    }
+
+    private fun downloadSpeakerModel() {
+        val ctx = context ?: return
+        if (speakerModelDownloading) return
+        speakerModelDownloading = true
+        speakerModelPreference.isEnabled = false
+        speakerModelPreference.summary = getString(R.string.rimi_offline_model_downloading, 0)
+        lifecycleScope.launch {
+            var error: String? = null
+            try {
+                RimiSpeaker.download { done, total ->
+                    val pct = if (total > 0) ((done * 100) / total).toInt() else 0
+                    activity?.runOnUiThread {
+                        if (isAdded) {
+                            speakerModelPreference.summary =
+                                getString(R.string.rimi_offline_model_downloading, pct)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                error = e.message ?: e.toString()
+            }
+            speakerModelDownloading = false
+            if (error != null) {
+                ctx.toast(getString(R.string.rimi_speaker_model_download_failed, error))
+            } else {
+                ctx.toast(R.string.rimi_speaker_model_download_done)
+            }
+            refreshUi()
+        }
+    }
+
+    private fun confirmDeleteSpeakerModel() {
+        val ctx = context ?: return
+        AlertDialog
+            .Builder(ctx)
+            .setTitle(R.string.rimi_speaker_model_delete)
+            .setMessage(R.string.rimi_speaker_model_delete_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                runCatching { RimiSpeaker.delete() }
                 refreshUi()
             }.create()
             .showTracked()

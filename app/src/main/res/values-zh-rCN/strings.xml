@@ -424,4 +424,18 @@
     <string name="backup_import_add_only">只补缺</string>
     <string name="backup_import_done">已恢复 %1$d 项设置</string>
     <string name="app_name_offline">非全盲视障优化输入法（离线）</string>
+    <string name="rimi_caption_diarize">声纹分说话人</string>
+    <string name="rimi_caption_diarize_summary">实时字幕每句前标注「说话人1/2…」（需先下载声纹模型）</string>
+    <string name="rimi_speaker_model">声纹模型（CAM++）</string>
+    <string name="rimi_speaker_model_installed">已安装 — 实时字幕可区分说话人</string>
+    <string name="rimi_speaker_model_not_installed">未安装 — 点击下载（约 27MB）</string>
+    <string name="rimi_speaker_model_download_confirm">下载 CAM++ 声纹模型（约 27MB）？模型保存在 App 内，可随时删除。</string>
+    <string name="rimi_speaker_model_download_done">声纹模型已安装</string>
+    <string name="rimi_speaker_model_download_failed">声纹模型下载失败：%1$s</string>
+    <string name="rimi_speaker_model_delete">删除声纹模型</string>
+    <string name="rimi_speaker_model_delete_confirm">删除声纹模型？实时字幕将不再区分说话人。</string>
+    <string name="captions_diarize_on">声纹：开</string>
+    <string name="captions_diarize_off">声纹：关</string>
+    <string name="captions_diarize_need_model">声纹分说话人需要先下载声纹模型（约 27MB），正在打开设置</string>
+    <string name="captions_speaker_label">说话人%1$d：</string>
 </resources>

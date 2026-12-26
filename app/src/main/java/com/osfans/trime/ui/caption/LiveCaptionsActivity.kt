@@ -34,6 +34,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.osfans.trime.R
 import com.osfans.trime.data.caption.CaptionPrefs
 import com.osfans.trime.data.caption.LiveCaptionSession
+import com.osfans.trime.data.caption.RimiSpeaker
 import com.osfans.trime.data.rimi.RimiOfflineAsr
 import com.osfans.trime.util.AppUtils
 
@@ -43,9 +44,11 @@ import com.osfans.trime.util.AppUtils
  * 常驻录音 → [LiveCaptionSession]（能量 VAD 分段 + 离线 SenseVoice 转写）→
  * 每句大字追加、自动滚到底；句中出现「名单」里的名字（[CaptionPrefs.names]）时
  * 行首加 🔔 并振动（[CaptionPrefs.vibrateOnName]）。
+ * 声纹分说话人（[RimiSpeaker] + [SpeakerClusterer]，需另装 28MB 声纹模型）：每句前加
+ * 「说话人N：」；状态行右侧「声纹」按钮开关（[CaptionPrefs.diarize]），没装模型点了去设置页下载。
  *
  * 离线模型（239MB）未安装时显示下载引导（跳设置页「日弥云同步 → 语音」下载）。
- * 声纹分说话人（CAM++）与通话悬浮字幕属后续（backlog 记录）。
+ * 通话悬浮字幕属后续（backlog 记录）。
  */
 class LiveCaptionsActivity : Activity() {
     companion object {
@@ -65,6 +68,7 @@ class LiveCaptionsActivity : Activity() {
     private lateinit var captionView: TextView
     private lateinit var scroll: ScrollView
     private lateinit var toggleButton: TextView
+    private lateinit var diarizeButton: TextView
     private lateinit var modelPanel: LinearLayout
 
     private var session: LiveCaptionSession? = null
@@ -114,6 +118,26 @@ class LiveCaptionsActivity : Activity() {
             statusView.setTextColor(MUTED)
         }
         updateToggle()
+        updateDiarizeButton()
+    }
+
+    /** 「声纹」按钮：没装声纹模型先去下载；装了就直接开关分说话人。 */
+    private fun onToggleDiarize() {
+        if (!RimiSpeaker.isInstalled()) {
+            Toast.makeText(this, R.string.captions_diarize_need_model, Toast.LENGTH_LONG).show()
+            AppUtils.launchMainToRimiSync(this)
+            return
+        }
+        CaptionPrefs.diarize = !CaptionPrefs.diarize
+        updateDiarizeButton()
+    }
+
+    private fun updateDiarizeButton() {
+        val installed = RimiSpeaker.isInstalled()
+        val on = installed && CaptionPrefs.diarize
+        diarizeButton.setText(if (on) R.string.captions_diarize_on else R.string.captions_diarize_off)
+        diarizeButton.setTextColor(if (on) ACCENT_INK else TEXT)
+        diarizeButton.background = rounded(if (on) ACCENT else PANEL, 10)
     }
 
     private fun buildRoot(): View {
@@ -166,7 +190,29 @@ class LiveCaptionsActivity : Activity() {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setPadding(0, dp(6), 0, dp(8))
             }
-        root.addView(statusView)
+        val statusRow =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+        statusRow.addView(
+            statusView,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        diarizeButton =
+            makeButton(R.string.captions_diarize_on, PANEL, TEXT).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                setOnClickListener { onToggleDiarize() }
+            }
+        statusRow.addView(
+            diarizeButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        root.addView(statusRow)
 
         scroll =
             ScrollView(this).apply {
@@ -240,6 +286,11 @@ class LiveCaptionsActivity : Activity() {
     override fun onStop() {
         super.onStop()
         if (running) stopCaptions()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::diarizeButton.isInitialized) updateDiarizeButton()
     }
 
     private fun onToggle() {
@@ -345,7 +396,13 @@ class LiveCaptionsActivity : Activity() {
 
     private fun appendCaption(line: LiveCaptionSession.CaptionLine) {
         val alert = line.matchedNames.isNotEmpty()
-        lines.add(if (alert) "🔔 ${line.text}" else line.text)
+        val prefix =
+            if (line.speaker >= 0) {
+                getString(R.string.captions_speaker_label, line.speaker + 1)
+            } else {
+                ""
+            }
+        lines.add(if (alert) "🔔 $prefix${line.text}" else "$prefix${line.text}")
         while (lines.size > MAX_LINES) lines.removeAt(0)
         captionView.setTextColor(TEXT)
         captionView.text = lines.joinToString("\n")

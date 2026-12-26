@@ -26,7 +26,9 @@ import kotlin.math.max
  * 转写在 worker 里做，录音线程不停，句子不会因为识别慢而丢。
  *
  * 依赖离线语音模型（239MB，设置页按需下载）；未安装时 start() 返回 false 并报 ERROR，
- * 由 UI 引导下载。声纹分说话人（CAM++）与通话悬浮字幕留作后续（backlog P2-6）。
+ * 由 UI 引导下载。声纹分说话人（CAM++，P2-6，2026-12-26）：装了声纹模型且开关开着时，
+ * 每句语音再算一次声纹嵌入 → [SpeakerClusterer] 在线聚类 → CaptionLine.speaker 编号；
+ * 声纹模型缺失/提取失败一律降级 speaker=-1（不影响字幕本身）。通话悬浮字幕留作后续。
  */
 class LiveCaptionSession(
     private val onStatus: (Status) -> Unit,
@@ -37,7 +39,11 @@ class LiveCaptionSession(
     data class CaptionLine(
         val text: String,
         val matchedNames: List<String>,
+        /** 说话人编号（0 起）；-1 = 不分说话人（模型没装/开关关了/提取失败）。 */
+        val speaker: Int = -1,
     )
+
+    private val clusterer = SpeakerClusterer()
 
     private val main = Handler(Looper.getMainLooper())
     private var worker =
@@ -100,6 +106,7 @@ class LiveCaptionSession(
         }
         record = ar
         running = true
+        clusterer.reset()
         val segmenter = VadSegmenter()
         vad = segmenter
         postStatus(Status.LISTENING)
@@ -148,6 +155,18 @@ class LiveCaptionSession(
         postStatus(Status.RECOGNIZING)
         try {
             worker.execute {
+                val speaker =
+                    try {
+                        if (CaptionPrefs.diarize && RimiSpeaker.isInstalled()) {
+                            val emb = RimiSpeaker.embed(samples, SAMPLE_RATE)
+                            clusterer.assign(emb)
+                        } else {
+                            -1
+                        }
+                    } catch (t: Throwable) {
+                        Timber.w(t, "caption speaker embed failed")
+                        -1
+                    }
                 val text =
                     try {
                         RimiOfflineAsr.transcribe(wav).trim()
@@ -158,7 +177,7 @@ class LiveCaptionSession(
                 if (running) postStatus(Status.LISTENING)
                 if (text.isNotEmpty()) {
                     val matched = CaptionNameMatcher.match(text, CaptionPrefs.names())
-                    main.post { onCaption(CaptionLine(text, matched)) }
+                    main.post { onCaption(CaptionLine(text, matched, speaker)) }
                 }
             }
         } catch (t: Throwable) {

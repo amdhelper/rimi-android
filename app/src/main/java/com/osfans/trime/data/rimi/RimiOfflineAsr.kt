@@ -15,12 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 
 /**
  * Android 离线语音兜底（P1-4，2026-12-25）：云端 paraformer 仍是主力，云端不可用
@@ -147,8 +143,8 @@ object RimiOfflineAsr {
     suspend fun download(onProgress: (Long, Long) -> Unit = { _, _ -> }) =
         withContext(Dispatchers.IO) {
             val d = dir().also { it.mkdirs() }
-            downloadFile(TOKENS_URL, File(d, TOKENS_FILE), TOKENS_SHA256, TOKENS_BYTES, null)
-            downloadFile(MODEL_URL, File(d, MODEL_FILE), MODEL_SHA256, MODEL_BYTES, onProgress)
+            ModelDownloader.fetch(TOKENS_URL, File(d, TOKENS_FILE), TOKENS_SHA256, TOKENS_BYTES, null)
+            ModelDownloader.fetch(MODEL_URL, File(d, MODEL_FILE), MODEL_SHA256, MODEL_BYTES, onProgress)
             release()
             check(isInstalled()) { "模型文件校验失败" }
             Timber.i("%s offline model installed", TAG)
@@ -165,67 +161,6 @@ object RimiOfflineAsr {
         }
         d.listFiles()?.forEach { it.delete() }
         return ok
-    }
-
-    private fun downloadFile(
-        url: String,
-        dst: File,
-        sha256: String,
-        expectBytes: Long,
-        onProgress: ((Long, Long) -> Unit)?,
-    ) {
-        val part = File(dst.parentFile, dst.name + ".part")
-        var lastReport = 0L
-        val conn = URL(url).openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "GET"
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 60_000
-            conn.instanceFollowRedirects = true
-            val code = conn.responseCode
-            if (code !in 200..299) throw IOException("下载失败 HTTP $code")
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: expectBytes
-            if (total != expectBytes) {
-                throw IOException("模型大小不符（服务器 $total，期望 $expectBytes）—— 可能是镜像/发布件变了")
-            }
-            val md = MessageDigest.getInstance("SHA-256")
-            var done = 0L
-            conn.inputStream.use { input ->
-                part.outputStream().use { output ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n <= 0) break
-                        output.write(buf, 0, n)
-                        md.update(buf, 0, n)
-                        done += n
-                        if (onProgress != null && done - lastReport >= 512 * 1024) {
-                            lastReport = done
-                            onProgress(done, total)
-                        }
-                    }
-                    output.flush()
-                }
-            }
-            onProgress?.invoke(done, total)
-            if (done != expectBytes) {
-                part.delete()
-                throw IOException("下载不完整（$done / $expectBytes 字节）")
-            }
-            val actual = md.digest().joinToString("") { "%02x".format(it) }
-            if (!actual.equals(sha256, ignoreCase = true)) {
-                part.delete()
-                throw IOException("sha256 校验失败（$actual）")
-            }
-            if (dst.exists()) dst.delete()
-            if (!part.renameTo(dst)) {
-                part.delete()
-                throw IOException("无法写入 ${dst.name}")
-            }
-        } finally {
-            conn.disconnect()
-            if (part.exists()) part.delete()
-        }
     }
 }
 

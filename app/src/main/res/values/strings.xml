@@ -425,4 +425,18 @@
     <string name="backup_import_add_only">Fill missing only</string>
     <string name="backup_import_done">Restored %1$d settings</string>
     <string name="app_name_offline">Zoom (Offline)</string>
+    <string name="rimi_caption_diarize">Speaker diarization</string>
+    <string name="rimi_caption_diarize_summary">Live captions label each sentence with “Speaker 1/2…” (needs the speaker model)</string>
+    <string name="rimi_speaker_model">Speaker model (CAM++)</string>
+    <string name="rimi_speaker_model_installed">Installed — captions can tell speakers apart</string>
+    <string name="rimi_speaker_model_not_installed">Not installed — tap to download (about 27 MB)</string>
+    <string name="rimi_speaker_model_download_confirm">Download the CAM++ speaker model (about 27 MB)? It is stored inside the app and can be deleted any time.</string>
+    <string name="rimi_speaker_model_download_done">Speaker model installed</string>
+    <string name="rimi_speaker_model_download_failed">Speaker model download failed: %1$s</string>
+    <string name="rimi_speaker_model_delete">Delete speaker model</string>
+    <string name="rimi_speaker_model_delete_confirm">Delete the speaker model? Live captions will stop telling speakers apart.</string>
+    <string name="captions_diarize_on">Speaker: on</string>
+    <string name="captions_diarize_off">Speaker: off</string>
+    <string name="captions_diarize_need_model">Speaker diarization needs the speaker model (about 27 MB) — opening settings</string>
+    <string name="captions_speaker_label">Speaker %1$d: </string>
 </resources>
