@@ -211,8 +211,7 @@ class AdvancedSettingsFragment : PreferenceDelegateFragment(AppPrefs.defaultInst
                 }
             }.onSuccess { applied ->
                 ctx.toast(ctx.getString(R.string.backup_import_done, applied))
-                // 设置项值已变：重建当前页，界面立刻显示恢复后的值
-                runCatching { onCreatePreferences(null, null) }
+                // 设置页的 Preference 监听同一个默认 SharedPreferences，写入后界面自动刷新。
             }.onFailure {
                 ctx.toast(ctx.getString(R.string.backup_import_failed, it.message ?: it.toString()))
             }
