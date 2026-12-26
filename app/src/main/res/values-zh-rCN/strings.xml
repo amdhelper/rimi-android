@@ -438,4 +438,13 @@
     <string name="captions_diarize_off">声纹：关</string>
     <string name="captions_diarize_need_model">声纹分说话人需要先下载声纹模型（约 27MB），正在打开设置</string>
     <string name="captions_speaker_label">说话人%1$d：</string>
+    <string name="rimi_caption_overlay">悬浮字幕</string>
+    <string name="rimi_caption_overlay_summary">在任意界面（视频/会议/通话）上方悬浮显示实时字幕（需悬浮窗权限）</string>
+    <string name="captions_overlay_btn">悬浮</string>
+    <string name="captions_overlay_started">悬浮字幕已开启，可在任意界面上看到</string>
+    <string name="captions_overlay_need_permission">需要「显示在其他应用上层」权限，请在系统设置里允许</string>
+    <string name="captions_overlay_add_failed">无法显示悬浮字幕（系统拒绝了悬浮窗）</string>
+    <string name="captions_overlay_close">关闭悬浮字幕</string>
+    <string name="captions_overlay_notif_text">正在录音转字幕（可点「停止」关闭）</string>
+    <string name="captions_overlay_channel">实时字幕</string>
 </resources>

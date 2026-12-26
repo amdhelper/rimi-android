@@ -9,10 +9,13 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -48,7 +51,8 @@ import com.osfans.trime.util.AppUtils
  * 「说话人N：」；状态行右侧「声纹」按钮开关（[CaptionPrefs.diarize]），没装模型点了去设置页下载。
  *
  * 离线模型（239MB）未安装时显示下载引导（跳设置页「日弥云同步 → 语音」下载）。
- * 通话悬浮字幕属后续（backlog 记录）。
+ * 悬浮字幕（P2-6，2026-12-26）：状态行右侧「悬浮」→ [CaptionOverlayService] 在任意界面
+ * （视频/会议/通话）上层显示可拖动大字幕条；本页先停内嵌录音避免双录音。
  */
 class LiveCaptionsActivity : Activity() {
     companion object {
@@ -69,10 +73,12 @@ class LiveCaptionsActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var toggleButton: TextView
     private lateinit var diarizeButton: TextView
+    private lateinit var overlayButton: TextView
     private lateinit var modelPanel: LinearLayout
 
     private var session: LiveCaptionSession? = null
     private var running = false
+    private var pendingOverlayStart = false
     private val lines = ArrayList<String>()
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -212,6 +218,19 @@ class LiveCaptionsActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
+        overlayButton =
+            makeButton(R.string.captions_overlay_btn, PANEL, TEXT).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                setOnClickListener { onOpenOverlay() }
+            }
+        statusRow.addView(
+            overlayButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(6) },
+        )
         root.addView(statusRow)
 
         scroll =
@@ -324,11 +343,52 @@ class LiveCaptionsActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_AUDIO) return
         if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            startCaptions()
+            if (pendingOverlayStart) {
+                pendingOverlayStart = false
+                launchOverlay()
+            } else {
+                startCaptions()
+            }
         } else {
+            pendingOverlayStart = false
             statusView.setText(R.string.captions_permission_denied)
             statusView.setTextColor(DANGER)
         }
+    }
+
+    /** 「悬浮」按钮：把字幕搬到任意界面顶层的悬浮条（先确保模型/悬浮窗权限/录音权限）。 */
+    private fun onOpenOverlay() {
+        if (!RimiOfflineAsr.isInstalled()) {
+            modelPanel.visibility = View.VISIBLE
+            statusView.setText(R.string.captions_model_missing)
+            statusView.setTextColor(DANGER)
+            return
+        }
+        if (!CaptionOverlayService.hasOverlayPermission(this)) {
+            Toast.makeText(this, R.string.captions_overlay_need_permission, Toast.LENGTH_LONG).show()
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    ),
+                )
+            }
+            return
+        }
+        if (!CaptionOverlayService.hasAudioPermission(this)) {
+            pendingOverlayStart = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_AUDIO)
+            return
+        }
+        launchOverlay()
+    }
+
+    private fun launchOverlay() {
+        if (running) stopCaptions()
+        CaptionOverlayService.start(this)
+        Toast.makeText(this, R.string.captions_overlay_started, Toast.LENGTH_SHORT).show()
+        finish()
     }
 
     private fun startCaptions() {

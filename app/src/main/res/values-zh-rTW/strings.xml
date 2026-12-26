@@ -371,4 +371,13 @@
     <string name="captions_diarize_off">聲紋：關</string>
     <string name="captions_diarize_need_model">聲紋分說話人需要先下載聲紋模型（約 27MB），正在開啟設定</string>
     <string name="captions_speaker_label">說話人%1$d：</string>
+    <string name="rimi_caption_overlay">懸浮字幕</string>
+    <string name="rimi_caption_overlay_summary">在任意介面（影片/會議/通話）上方懸浮顯示即時字幕（需懸浮窗權限）</string>
+    <string name="captions_overlay_btn">懸浮</string>
+    <string name="captions_overlay_started">懸浮字幕已開啟，可在任意介面上看到</string>
+    <string name="captions_overlay_need_permission">需要「顯示在其他應用程式上層」權限，請在系統設定裡允許</string>
+    <string name="captions_overlay_add_failed">無法顯示懸浮字幕（系統拒絕了懸浮窗）</string>
+    <string name="captions_overlay_close">關閉懸浮字幕</string>
+    <string name="captions_overlay_notif_text">正在錄音轉字幕（可點「停止」關閉）</string>
+    <string name="captions_overlay_channel">即時字幕</string>
 </resources>

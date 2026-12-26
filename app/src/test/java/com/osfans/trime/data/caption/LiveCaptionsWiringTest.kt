@@ -26,6 +26,8 @@ class LiveCaptionsWiringTest :
         val manifest = source("src/main/AndroidManifest.xml").readText()
         val fragment = source("src/main/java/com/osfans/trime/ui/main/settings/RimiSyncFragment.kt").readText()
         val activity = source("src/main/java/com/osfans/trime/ui/caption/LiveCaptionsActivity.kt").readText()
+        val overlayService = source("src/main/java/com/osfans/trime/ui/caption/CaptionOverlayService.kt").readText()
+        val overlayModel = source("src/main/java/com/osfans/trime/data/caption/CaptionOverlayModel.kt").readText()
         val session = source("src/main/java/com/osfans/trime/data/caption/LiveCaptionSession.kt").readText()
         val speaker = source("src/main/java/com/osfans/trime/data/caption/RimiSpeaker.kt").readText()
         val clusterer = source("src/main/java/com/osfans/trime/data/caption/SpeakerClusterer.kt").readText()
@@ -42,11 +44,15 @@ class LiveCaptionsWiringTest :
                 fragment shouldContain "R.string.rimi_live_captions"
                 fragment shouldContain "LiveCaptionsActivity::class.java"
             }
-            Then("不新增权限（复用已有 RECORD_AUDIO/VIBRATE）") {
+            Then("权限：录音/振动已有；悬浮字幕（P2-6）SYSTEM_ALERT_WINDOW + 前台服务 microphone；无相机") {
                 manifest shouldContain "android.permission.RECORD_AUDIO"
                 manifest shouldContain "android.permission.VIBRATE"
                 manifest shouldNotContain "android.permission.CAMERA"
-                manifest shouldNotContain "SYSTEM_ALERT_WINDOW"
+                manifest shouldContain "android.permission.SYSTEM_ALERT_WINDOW"
+                manifest shouldContain "android.permission.FOREGROUND_SERVICE\""
+                manifest shouldContain "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+                manifest shouldContain "android:foregroundServiceType=\"microphone\""
+                manifest shouldContain ".ui.caption.CaptionOverlayService"
             }
         }
 
@@ -134,6 +140,55 @@ class LiveCaptionsWiringTest :
             }
         }
 
+        Given("悬浮字幕（P2-6，2026-12-26）") {
+            Then("前台服务：microphone 前台类型 + 通知渠道 + 停止动作") {
+                overlayService shouldContain "class CaptionOverlayService : Service()"
+                overlayService shouldContain "FOREGROUND_SERVICE_TYPE_MICROPHONE"
+                overlayService shouldContain "startForeground(NOTIF_ID, notif"
+                overlayService shouldContain "ACTION_STOP"
+                overlayService shouldContain "rimi_caption_overlay"
+                overlayService shouldContain "stopSelf()"
+            }
+            Then("悬浮窗：TYPE_APPLICATION_OVERLAY + 不抢焦点 + 三个守卫（模型/悬浮窗权限/录音权限）缺一即退") {
+                overlayService shouldContain "TYPE_APPLICATION_OVERLAY"
+                overlayService shouldContain "FLAG_NOT_FOCUSABLE"
+                overlayService shouldContain "Settings.canDrawOverlays"
+                overlayService shouldContain "if (!RimiOfflineAsr.isInstalled())"
+                overlayService shouldContain "if (!hasOverlayPermission(this))"
+                overlayService shouldContain "if (!hasAudioPermission(this))"
+            }
+            Then("拖动：clampPosition 夹进屏幕 + 关闭按钮 shutdown") {
+                overlayService shouldContain "CaptionOverlayModel.clampPosition("
+                overlayService shouldContain "windowManager.updateViewLayout"
+                overlayService shouldContain "setOnClickListener { shutdown() }"
+            }
+            Then("复用 LiveCaptionSession + 行格式/窗口 + 人名振动") {
+                overlayService shouldContain "LiveCaptionSession("
+                overlayService shouldContain "CaptionOverlayModel.formatLine("
+                overlayService shouldContain "CaptionOverlayModel.tailForDisplay("
+                overlayService shouldContain "if (alert && CaptionPrefs.vibrateOnName) vibrateAlert()"
+                overlayService shouldContain "VibrationEffect.createOneShot(600"
+            }
+            Then("不透明度常量 ≤0.8（Android 12+ 放行底层触摸）") {
+                overlayModel shouldContain "const val OVERLAY_ALPHA = 0.72f"
+                overlayModel shouldContain "const val MAX_LINES = 4"
+            }
+            Then("字幕页「悬浮」按钮：权限/模型守卫 → 停本页录音 → 起服务") {
+                activity shouldContain "CaptionOverlayService.hasOverlayPermission(this)"
+                activity shouldContain "ACTION_MANAGE_OVERLAY_PERMISSION"
+                activity shouldContain "if (running) stopCaptions()"
+                activity shouldContain "CaptionOverlayService.start(this)"
+                activity shouldContain "pendingOverlayStart"
+            }
+            Then("设置页「悬浮字幕」入口：模型→悬浮窗→录音权限→服务") {
+                fragment shouldContain "R.string.rimi_caption_overlay"
+                fragment shouldContain "onStartCaptionOverlay()"
+                fragment shouldContain "CaptionOverlayService.hasOverlayPermission(ctx)"
+                fragment shouldContain "CaptionOverlayService.start(ctx)"
+                fragment shouldContain "REQ_CAPTION_OVERLAY_AUDIO"
+            }
+        }
+
         Given("三语文案") {
             Then("简体中文关键文案齐全") {
                 zhCn shouldContain ">实时字幕<"
@@ -142,16 +197,21 @@ class LiveCaptionsWiringTest :
                 zhCn shouldContain ">离线语音模型未安装<"
                 zhCn shouldContain ">声纹分说话人<"
                 zhCn shouldContain "说话人%1\$d："
+                zhCn shouldContain ">悬浮字幕<"
+                zhCn shouldContain ">悬浮<"
+                zhCn shouldContain ">实时字幕</string>"
             }
             Then("繁体中文齐全") {
                 zhTw shouldContain ">即時字幕<"
                 zhTw shouldContain ">開始字幕<"
                 zhTw shouldContain ">聲紋分說話人<"
+                zhTw shouldContain ">懸浮字幕<"
             }
             Then("英文齐全") {
                 en shouldContain ">Live captions<"
                 en shouldContain ">Start captions<"
                 en shouldContain ">Speaker diarization<"
+                en shouldContain ">Floating captions<"
             }
         }
     })

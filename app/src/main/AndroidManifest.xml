@@ -17,6 +17,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 语音输入（M4）：录音 → paraformer 通道转文字 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 悬浮字幕（P2-6）：任意界面（视频/会议/通话）上层可拖动大字幕条 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <queries>
         <intent>
@@ -134,6 +138,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:name=".ui.caption.LiveCaptionsActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- 悬浮字幕前台服务（P2-6）：任意界面顶层字幕条（microphone 前台服务类型） -->
+        <service
+            android:name=".ui.caption.CaptionOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <activity
             android:name=".ui.main.LogActivity"

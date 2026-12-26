@@ -8,7 +8,9 @@ package com.osfans.trime.ui.main.settings
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.WindowManager
@@ -29,6 +31,7 @@ import com.osfans.trime.data.rimi.RimiCloud
 import com.osfans.trime.data.rimi.RimiDictSync
 import com.osfans.trime.data.rimi.RimiLoginRequest
 import com.osfans.trime.data.rimi.RimiOfflineAsr
+import com.osfans.trime.ui.caption.CaptionOverlayService
 import com.osfans.trime.ui.caption.LiveCaptionsActivity
 import com.osfans.trime.ui.common.PaddingPreferenceFragment
 import com.osfans.trime.ui.common.withLoadingDialog
@@ -43,6 +46,10 @@ import kotlinx.coroutines.launch
  * 非全盲视障优化输入法云同步设置页：wumi 账户登录 + 词库双向同步（M3）。
  */
 class RimiSyncFragment : PaddingPreferenceFragment() {
+    companion object {
+        private const val REQ_CAPTION_OVERLAY_AUDIO = 7102
+    }
+
     private lateinit var accountPreference: Preference
     private lateinit var logoutPreference: Preference
     private lateinit var syncNowPreference: Preference
@@ -268,6 +275,18 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
                             }
                         },
                     )
+                    // P2-6 悬浮字幕（2026-12-26）：任意界面（视频/会议/通话）上层可拖动大字幕条
+                    addPreference(
+                        Preference(ctx).apply {
+                            isIconSpaceReserved = false
+                            setTitle(R.string.rimi_caption_overlay)
+                            setSummary(R.string.rimi_caption_overlay_summary)
+                            setOnPreferenceClickListener {
+                                onStartCaptionOverlay()
+                                true
+                            }
+                        },
+                    )
                     // P2-6 实时字幕：离线 VAD + SenseVoice 大字幕 + 叫人名振动
                     addPreference(
                         Preference(ctx).apply {
@@ -327,6 +346,53 @@ class RimiSyncFragment : PaddingPreferenceFragment() {
         // 键盘语音入口点「去登录」→ 直接落到本页并立刻弹登录框（2026-11-04 爸爸反馈）
         if (RimiLoginRequest.consume() && !RimiCloud.isLoggedIn) {
             promptLogin()
+        }
+    }
+
+    /** 「悬浮字幕」入口：模型 → 悬浮窗权限 → 录音权限 → 前台服务（缺哪步就引导哪步）。 */
+    private fun onStartCaptionOverlay() {
+        val ctx = context ?: return
+        if (!RimiOfflineAsr.isInstalled()) {
+            ctx.toast(R.string.captions_model_missing)
+            return
+        }
+        if (!CaptionOverlayService.hasOverlayPermission(ctx)) {
+            ctx.toast(R.string.captions_overlay_need_permission)
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${ctx.packageName}"),
+                    ),
+                )
+            }
+            return
+        }
+        if (!CaptionOverlayService.hasAudioPermission(ctx)) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_CAPTION_OVERLAY_AUDIO)
+            return
+        }
+        launchCaptionOverlay()
+    }
+
+    private fun launchCaptionOverlay() {
+        val ctx = context ?: return
+        CaptionOverlayService.start(ctx)
+        ctx.toast(R.string.captions_overlay_started)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_CAPTION_OVERLAY_AUDIO) return
+        val ctx = context ?: return
+        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            launchCaptionOverlay()
+        } else {
+            ctx.toast(R.string.captions_permission_denied)
         }
     }
 

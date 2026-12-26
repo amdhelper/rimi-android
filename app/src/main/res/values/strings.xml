@@ -439,4 +439,13 @@
     <string name="captions_diarize_off">Speaker: off</string>
     <string name="captions_diarize_need_model">Speaker diarization needs the speaker model (about 27 MB) — opening settings</string>
     <string name="captions_speaker_label">Speaker %1$d: </string>
+    <string name="rimi_caption_overlay">Floating captions</string>
+    <string name="rimi_caption_overlay_summary">Show live captions in a floating bar above any app (video, meeting, call); needs the overlay permission</string>
+    <string name="captions_overlay_btn">Float</string>
+    <string name="captions_overlay_started">Floating captions are on — visible above any app</string>
+    <string name="captions_overlay_need_permission">Needs the “Display over other apps” permission — please allow it in system settings</string>
+    <string name="captions_overlay_add_failed">Could not show the floating captions (overlay window was rejected)</string>
+    <string name="captions_overlay_close">Close floating captions</string>
+    <string name="captions_overlay_notif_text">Recording and transcribing (tap Stop to turn off)</string>
+    <string name="captions_overlay_channel">Live captions</string>
 </resources>
